@@ -56,6 +56,11 @@ global, los niveles desbloqueados y el árbol de habilidades se comparten entre 
 | `Scripts/ModeloEnemigo.cs` | Modelos 3D animados de los enemigos (andar, golpe, muerte) y qué modelo usa cada uno | — |
 | `Scripts/Proyectil.cs` | Proyectiles y efectos al impactar | `Projectile` |
 | `Scripts/Efectos.cs` | Textos flotantes y partículas | `FloatingText3D`, `add_burst` |
+| `Scripts/Entorno/MapaEntorno.cs` | Suelo, desniveles, decoración, playa, agua, islotes y nubes | `_build_map` y ayudantes |
+| `Scripts/Entorno/TexturasEntorno.cs` | Texturas generadas: suelo con el camino, roca, arena y agua | — |
+| `Scripts/Entorno/ModelosEntorno.cs` | Carga los modelos KayKit del escenario (con respaldo por código) | — |
+| `Scripts/Entorno/Ambiente.cs` | Sol, niebla, cielo y post-procesado de cada bioma | `visual3d.py` |
+| `Art/Entorno/` | Modelos KayKit (CC0) del escenario; créditos en `CREDITOS.md` | — |
 | `Scripts/CamaraRTS.cs` | Cámara libre | `CamaraRTS` |
 | `Scripts/Juego.cs` | Arranque, menús, árbol de habilidades y luz | `MenuPrincipal`, `SkillMenu`, `visual3d.py` |
 | `Scripts/UI.cs` | Ayudantes para crear la interfaz (uGUI) por código | — |
@@ -65,6 +70,7 @@ global, los niveles desbloqueados y el árbol de habilidades se comparten entre 
 | `Editor/ConfiguracionInicial.cs` | Configura URP, escena y materiales al abrir | — |
 | `Art/Enemigos/` | FBX de los enemigos (Quaternius y KayKit, CC0), sus créditos y ajustes de importación | — |
 | `../Herramientas/preparar_enemigos.py` | Script de Blender que genera esos FBX desde los packs originales | — |
+| `Editor/ConfiguracionEntorno.cs` | Cielo, agua transparente, sombras y SSAO de URP; importación de `Art/Entorno` | — |
 
 ## Cambios respecto a la versión Python
 
@@ -76,3 +82,18 @@ Mejoras que no cambian la jugabilidad:
   torres a la vez y varían un poco de tono.
 - El anillo de alcance de las torres tiene un borde marcado y el panel de la torre seleccionada muestra el daño.
 - El HUD muestra la oleada actual sobre el total en la campaña ("Oleada 3/10").
+
+## Escenario
+
+- El suelo es una sola malla con una textura generada al empezar la partida: el camino va pintado con bordes
+  suaves y piedrecitas, la hierba tiene manchas y briznas, y al pie de cada desnivel hay una sombra de contacto.
+  Los desniveles son paredes de roca con estratos y un borde de hierba.
+- Árboles, tocones, rocas, nubes, nenúfares e islotes con montañas son modelos de
+  [KayKit Medieval Hexagon Pack](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0) (CC0).
+  Si faltan, se usan los modelos hechos por código de antes.
+- Cada nivel tiene su ambiente: *Claro del Bosque* (mañana luminosa), *Sendero Serpiente* y modo infinito
+  (día), *Encrucijada Otoñal* (tarde dorada, árboles naranjas), *Corazón Sombrío* (anochecer con niebla) y
+  el desierto (sol alto, rocas de arenisca).
+- Con URP hay cielo procedural, agua transparente animada con espuma en la orilla, bloom, ajuste de color,
+  viñeta y oclusión ambiental (SSAO). Si algo de eso no aparece, usa el menú
+  **Rogue Tower > Configurar entorno (cielo, agua, SSAO)**.
