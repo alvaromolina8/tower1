@@ -13,7 +13,6 @@ import math
 import os
 import random
 import sys
-import array
 import time
 
 from ursina import (
@@ -27,6 +26,7 @@ from ursina.shaders import lit_with_shadows_shader
 
 import guardado
 import niveles
+import nucleo
 
 # Shader iluminado para el mundo 3D. Las sombras dinámicas están DESACTIVADAS
 # (renderizar el mapa de sombras de un mapa tan grande era el mayor coste de GPU).
@@ -54,12 +54,7 @@ COLORS = {
     "oro": C(255, 215, 0),
 }
 
-PERFIL_JUGADOR = {
-    "niveles_desbloqueados": 1,
-    "oro_global": 0,
-    "mejoras": {"dano": 0, "oro": 0, "torres": 0, "economia": 0,
-                "upg_veneno": 0, "upg_fuego": 0, "upg_arcana": 0},
-}
+PERFIL_JUGADOR = nucleo.perfil_nuevo("economia")
 ARCHIVO_GUARDADO = "partida_3d"
 guardado.cargar(PERFIL_JUGADOR, ARCHIVO_GUARDADO)
 
@@ -67,84 +62,47 @@ guardado.cargar(PERFIL_JUGADOR, ARCHIVO_GUARDADO)
 def guardar_perfil():
     guardado.guardar(PERFIL_JUGADOR, ARCHIVO_GUARDADO)
 
-ARBOLES_MEJORAS = {
-    "dano": [
-        {"nombre": "Afilado I", "costo": 200, "desc": "Daño Global +10%"},
-        {"nombre": "Afilado II", "costo": 500, "desc": "Daño Global +20%"},
-        {"nombre": "Afilado III", "costo": 1000, "desc": "Daño Global +40%"},
-    ],
-    "oro": [
-        {"nombre": "Codicia I", "costo": 200, "desc": "Oro x Kill +20%"},
-        {"nombre": "Codicia II", "costo": 600, "desc": "Oro x Kill +40%"},
-        {"nombre": "Codicia III", "costo": 1200, "desc": "Oro x Kill +70%"},
-    ],
-    "torres": [
+# Datos comunes con la versión 2D en nucleo.py. Aquí solo va lo propio de la 3D:
+# su rama "torres" (se empieza solo con la Vigía), la rama "economía", el maná,
+# las torres de recursos y los enemigos nuevos.
+ARBOLES_MEJORAS = nucleo.construir_arboles(
+    torres=[
         {"nombre": "Cañón", "costo": 150, "desc": "Habilita el Cañón"},
         {"nombre": "Frío", "costo": 250, "desc": "Habilita la Torre de Frío"},
         {"nombre": "Tóxica", "costo": 400, "desc": "Habilita la Torre Tóxica"},
         {"nombre": "Infernal", "costo": 800, "desc": "Habilita la Torre Infernal"},
         {"nombre": "Arcana", "costo": 1500, "desc": "Habilita la Torre Arcana"},
     ],
-    "economia": [
+    economia=[
         {"nombre": "Mina de Oro", "costo": 250, "desc": "Desbloquea la Mina de Oro"},
         {"nombre": "Pozo de Maná", "costo": 500, "desc": "Desbloquea el Pozo de Maná"},
         {"nombre": "Almacenes", "costo": 900, "desc": "Desbloquea los Almacenes de Oro y Maná"},
     ],
-    "upg_veneno": [
-        {"nombre": "Toxina I", "costo": 300, "desc": "Daño base veneno +2"},
-        {"nombre": "Toxina II", "costo": 600, "desc": "Duración de veneno +2 seg"},
-        {"nombre": "Toxina III", "costo": 1200, "desc": "Daño base veneno +4"},
-    ],
-    "upg_fuego": [
-        {"nombre": "Llama I", "costo": 400, "desc": "Daño de fuego +10"},
-        {"nombre": "Llama II", "costo": 800, "desc": "Rango de ataque +20"},
-        {"nombre": "Llama III", "costo": 1500, "desc": "Daño de fuego +20"},
-    ],
-    "upg_arcana": [
-        {"nombre": "Runa I", "costo": 500, "desc": "Daño arcano +15"},
-        {"nombre": "Runa II", "costo": 1000, "desc": "Vel. Ataque -10%"},
-        {"nombre": "Runa III", "costo": 2500, "desc": "Daño en área (AoE)"},
-    ],
-}
+)
 
-TIPOS_TORRES = {
-    "arquera": {"costo": 50, "rango": 120, "daño": 12, "cooldown": 35, "nombre": "Vigía",
-                "color_top": (200, 180, 100), "color_side": (150, 130, 50), "altura": 28, "ancho": 20},
-    "canon":   {"costo": 120, "rango": 100, "daño": 60, "cooldown": 90, "nombre": "Cañón",
-                "color_top": (80, 80, 90), "color_side": (50, 50, 60), "altura": 24, "ancho": 24},
-    "hielo":   {"costo": 80, "rango": 110, "daño": 5, "cooldown": 25, "nombre": "Frío",
-                "color_top": (100, 240, 255), "color_side": (50, 150, 200), "altura": 32, "ancho": 20},
-    "veneno":  {"costo": 150, "costo_mana": 20, "rango": 130, "daño": 4, "cooldown": 20, "nombre": "Tóxica",
-                "color_top": (100, 255, 100), "color_side": (40, 100, 40), "altura": 30, "ancho": 18},
-    "fuego":   {"costo": 200, "costo_mana": 30, "rango": 110, "daño": 25, "cooldown": 60, "nombre": "Infernal",
-                "color_top": (255, 100, 50), "color_side": (150, 50, 20), "altura": 36, "ancho": 22},
-    "magia":   {"costo": 250, "costo_mana": 50, "rango": 150, "daño": 45, "cooldown": 45, "nombre": "Arcana",
-                "color_top": (180, 80, 255), "color_side": (100, 40, 150), "altura": 34, "ancho": 20},
-    # --- Torres de recursos ---
-    "mina":     {"costo": 100, "rango": 0, "daño": 0, "cooldown": 300, "nombre": "Mina Oro",
-                 "color_top": (255, 215, 80), "color_side": (140, 110, 40), "altura": 20, "ancho": 22,
-                 "produce": ("oro", 8)},
-    "pozo":     {"costo": 120, "rango": 0, "daño": 0, "cooldown": 180, "nombre": "Pozo Maná",
-                 "color_top": (100, 220, 255), "color_side": (40, 110, 160), "altura": 24, "ancho": 20,
-                 "produce": ("mana", 5)},
-    "alm_oro":  {"costo": 150, "rango": 0, "daño": 0, "cooldown": 0, "nombre": "Alm. Oro",
-                 "color_top": (210, 170, 60), "color_side": (120, 90, 30), "altura": 26, "ancho": 26,
-                 "almacena": ("oro", 1000)},
-    "alm_mana": {"costo": 150, "rango": 0, "daño": 0, "cooldown": 0, "nombre": "Alm. Maná",
-                 "color_top": (150, 120, 255), "color_side": (70, 50, 140), "altura": 26, "ancho": 26,
-                 "almacena": ("mana", 100)},
-}
+TIPOS_TORRES = nucleo.ampliar(
+    nucleo.TORRES_COMBATE,
+    cambios={"veneno": {"costo_mana": 20}, "fuego": {"costo_mana": 30}, "magia": {"costo_mana": 50}},
+    nuevos={
+        # --- Torres de recursos ---
+        "mina":     {"costo": 100, "rango": 0, "daño": 0, "cooldown": 300, "nombre": "Mina Oro",
+                     "color_top": (255, 215, 80), "color_side": (140, 110, 40), "altura": 20, "ancho": 22,
+                     "produce": ("oro", 8)},
+        "pozo":     {"costo": 120, "rango": 0, "daño": 0, "cooldown": 180, "nombre": "Pozo Maná",
+                     "color_top": (100, 220, 255), "color_side": (40, 110, 160), "altura": 24, "ancho": 20,
+                     "produce": ("mana", 5)},
+        "alm_oro":  {"costo": 150, "rango": 0, "daño": 0, "cooldown": 0, "nombre": "Alm. Oro",
+                     "color_top": (210, 170, 60), "color_side": (120, 90, 30), "altura": 26, "ancho": 26,
+                     "almacena": ("oro", 1000)},
+        "alm_mana": {"costo": 150, "rango": 0, "daño": 0, "cooldown": 0, "nombre": "Alm. Maná",
+                     "color_top": (150, 120, 255), "color_side": (70, 50, 140), "altura": 26, "ancho": 26,
+                     "almacena": ("mana", 100)},
+    },
+)
 
 ALTURA_PASO = 0.3  # unidades de mundo por cada nivel de altura del terreno (0..5)
 
-TIPOS_ENEMIGOS = {
-    "goblin":       {"hp": 20, "vel": 2.8, "reward": 5, "radio": 8, "nombre": "Goblin", "blindado": False},
-    "goblin_armor": {"hp": 40, "vel": 2.5, "reward": 8, "radio": 9, "nombre": "Goblin Blindado", "blindado": True},
-    "orco":         {"hp": 60, "vel": 1.5, "reward": 15, "radio": 12, "nombre": "Orco", "blindado": False},
-    "orco_armor":   {"hp": 120, "vel": 1.3, "reward": 25, "radio": 13, "nombre": "Orco Blindado", "blindado": True},
-    "golem":        {"hp": 150, "vel": 0.8, "reward": 30, "radio": 16, "nombre": "Troll", "blindado": False},
-    "golem_armor":  {"hp": 300, "vel": 0.7, "reward": 50, "radio": 17, "nombre": "Troll Blindado", "blindado": True},
-    "boss":         {"hp": 1000, "vel": 0.5, "reward": 300, "radio": 35, "nombre": "REY OGRO", "blindado": True},
+TIPOS_ENEMIGOS = nucleo.ampliar(nucleo.ENEMIGOS_BASE, nuevos={
     # --- Enemigos nuevos: uno debuta cada 5 oleadas hasta la 50 ---
     "lobo":         {"hp": 35, "vel": 4.2, "reward": 12, "radio": 10, "nombre": "Lobo Veloz", "blindado": False},
     "chaman":       {"hp": 80, "vel": 1.6, "reward": 25, "radio": 11, "nombre": "Chamán Goblin", "blindado": False,
@@ -162,7 +120,7 @@ TIPOS_ENEMIGOS = {
                      "inmune": ("fuego",), "vidas": 3},
     "titan":        {"hp": 1500, "vel": 0.5, "reward": 200, "radio": 22, "nombre": "Titán", "blindado": True,
                      "vidas": 5},
-}
+})
 
 # Oleada en la que debuta cada enemigo nuevo
 DEBUTS = {10: "Lobo Veloz", 15: "Chamán Goblin", 20: "Caja de Ogros", 25: "Coloso de Piedra",
@@ -200,37 +158,9 @@ class SoundManager:
         except Exception:
             pass
 
-    def _create_wave(self, freq_start, freq_end, duration, volume=0.5, tipo="sine"):
-        sample_rate = 44100
-        n_samples = int(sample_rate * duration)
-        buf = array.array("h")
-        for i in range(n_samples):
-            t = i / n_samples
-            freq = freq_start + (freq_end - freq_start) * t
-            if tipo == "noise":
-                val = random.uniform(-1, 1) * 32767 * volume
-            else:
-                phase = 2 * math.pi * freq * (i / sample_rate)
-                if tipo == "square":
-                    val = 32767 * volume if math.sin(phase) >= 0 else -32767 * volume
-                else:
-                    val = math.sin(phase) * 32767 * volume
-            val *= (1 - t)
-            buf.append(int(clamp(val, -32767, 32767)))
-        return self._pygame.mixer.Sound(buffer=buf)
-
     def _create_sounds(self):
-        self.sounds["shoot"] = self._create_wave(800, 400, 0.08, 0.22)
-        self.sounds["canon"] = self._create_wave(220, 70, 0.22, 0.38, tipo="square")
-        self.sounds["hit"] = self._create_wave(180, 120, 0.05, 0.28)
-        self.sounds["build"] = self._create_wave(320, 580, 0.18, 0.3)
-        self.sounds["click"] = self._create_wave(1000, 1000, 0.05, 0.12)
-        self.sounds["poison"] = self._create_wave(620, 820, 0.16, 0.3)
-        self.sounds["fire"] = self._create_wave(0, 0, 0.4, 0.28, tipo="noise")
-        self.sounds["magia"] = self._create_wave(1500, 2100, 0.22, 0.2)
-        self.sounds["boss_spawn"] = self._create_wave(100, 50, 1.0, 0.8)
-        self.sounds["gold"] = self._create_wave(1180, 1480, 0.1, 0.15)
-        self.sounds["buy_upgrade"] = self._create_wave(420, 780, 0.28, 0.4)
+        for nombre, args in nucleo.SONIDOS:
+            self.sounds[nombre] = self._pygame.mixer.Sound(buffer=nucleo.crear_onda(*args))
 
     def play(self, nombre):
         if self.ok and nombre in self.sounds:
@@ -244,79 +174,10 @@ SONIDOS = SoundManager()
 
 
 # --- CAMINOS ---
-class PathBuilder:
-    @staticmethod
-    def connect_grid(start, end):
-        path = []
-        x, y = start
-        ex, ey = end
-        while x != ex:
-            path.append((x, y))
-            x += 1 if ex > x else -1
-        while y != ey:
-            path.append((x, y))
-            y += 1 if ey > y else -1
-        path.append((ex, ey))
-        return [node for i, node in enumerate(path) if i == 0 or node != path[i - 1]]
-
-    @staticmethod
-    def generate_random_segment(start, end, keypoints_count=3):
-        sx, sy = start
-        ex, ey = end
-        keypoints = [start]
-        for i in range(keypoints_count):
-            prog = (i + 1) / (keypoints_count + 1)
-            kx = clamp(int(sx + (ex - sx) * prog + random.randint(-15, 15)), 1, GRID_W - 2)
-            ky = clamp(int(sy + (ey - sy) * prog + random.randint(-15, 15)), 1, GRID_H - 2)
-            keypoints.append((kx, ky))
-        keypoints.append(end)
-        full = []
-        for i in range(len(keypoints) - 1):
-            trecho = PathBuilder.connect_grid(keypoints[i], keypoints[i + 1])
-            full.extend(trecho[1:] if i > 0 else trecho)
-        return full
-
-    @staticmethod
-    def generate_infinite_paths(dificultad):
-        destino = (GRID_W - 4, GRID_H // 2)
-        path1 = PathBuilder.generate_random_segment((0, random.randint(GRID_H // 4, GRID_H * 3 // 4)), destino, keypoints_count=5)
-        caminos = [path1]
-        if dificultad == "medio":
-            m = random.randint(len(path1) // 2, len(path1) - 2)
-            tramo = PathBuilder.generate_random_segment((0, random.randint(1, GRID_H - 2)), path1[m], 3)
-            caminos.append(tramo + path1[m + 1:])
-        if dificultad == "dificil":
-            idx_a, idx_b = random.sample(range(len(path1) // 4, len(path1) - 2), 2)
-            camino_a = PathBuilder.generate_random_segment((0, random.randint(1, GRID_H // 3)), path1[idx_a], 3) + path1[idx_a + 1:]
-            camino_b = PathBuilder.generate_random_segment((0, random.randint(GRID_H * 2 // 3, GRID_H - 2)), path1[idx_b], 3) + path1[idx_b + 1:]
-            caminos.extend([camino_a, camino_b])
-        return caminos
-
-
-def create_predefined_paths():
-    """Rutas del desierto (nivel 5) del original (40x22) escaladas x3."""
-    def esc(p):
-        return (p[0] * 3, p[1] * 3)
-
-    def connect(a, b):
-        return PathBuilder.connect_grid(a, b)
-
-    final_pt = esc((38, 11))
-    mid_pt = esc((25, 11))
-    ruta1, ruta2, ruta3 = [], [], []
-    for ruta, kps in (
-        (ruta1, [esc((0, 4)), esc((10, 4)), esc((15, 8)), mid_pt, final_pt]),
-        (ruta2, [esc((0, 11)), esc((10, 11)), mid_pt, final_pt]),
-        (ruta3, [esc((0, 17)), esc((10, 17)), esc((15, 14)), mid_pt, final_pt]),
-    ):
-        for p1, p2 in zip(kps[:-1], kps[1:]):
-            tramo = connect(p1, p2)
-            ruta.extend(tramo[:-1])
-        ruta.append(final_pt)
-    return ruta1, ruta2, ruta3
-
-
-RUTA_1, RUTA_2, RUTA_3 = create_predefined_paths()
+# Generador común (nucleo.py) con los parámetros del mapa 3D (x3: 120x66).
+PathBuilder = nucleo.PathBuilder(GRID_W, GRID_H, desvio=15, puntos_principal=5, puntos_rama=3, margen_meta=4)
+# Rutas del desierto del original (40x22) escaladas x3.
+RUTA_1, RUTA_2, RUTA_3 = nucleo.create_predefined_paths(escala=3)
 
 
 def cell_pos(gx, gy, y=0.0):
@@ -420,8 +281,7 @@ class Enemy(Entity):
         if pos is not None:
             self.x, self.z = pos
         self.waypoint_index = waypoint_index
-        multiplier = 1.0 + oleada * (0.35 if "boss" in tipo else 0.25)
-        self.max_health = int(self.data["hp"] * multiplier)
+        self.max_health = nucleo.vida_maxima(tipo, self.data, oleada)
         self.health = self.max_health
         self.speed_base = self.data["vel"] * PX
         self.progress = 0
@@ -436,7 +296,7 @@ class Enemy(Entity):
         self._bar_ratio = 1.0
         self.eliminado = False  # True cuando sale de la partida (muere o llega al castillo)
         self._build_body()
-        if "boss" in tipo:
+        if nucleo.es_jefe(tipo):
             SONIDOS.play("boss_spawn")
 
     def _build_body(self):
@@ -655,26 +515,22 @@ class Enemy(Entity):
         self.anim_frame += 1 * mult
         self.damage_tick += 1 * mult
         s = self.session
-        if self.damage_tick >= 60:
+        if self.damage_tick >= nucleo.TICK_ESTADOS:
             self.damage_tick = 0
             if self.poison_timer > 0:
-                dmg = 2 * self.poison_stacks
-                if PERFIL_JUGADOR["mejoras"]["upg_veneno"] >= 1:
-                    dmg += 2
-                if PERFIL_JUGADOR["mejoras"]["upg_veneno"] >= 3:
-                    dmg += 2
+                dmg = nucleo.dano_veneno(self.poison_stacks, PERFIL_JUGADOR["mejoras"])
                 self.health -= dmg
                 s.add_text(self.position, str(dmg), C(100, 255, 100))
-                self.poison_timer -= 60
+                self.poison_timer -= nucleo.TICK_ESTADOS
                 if self.poison_timer <= 0:
                     self.poison_stacks = 0  # el veneno terminó: no acumular para siempre
             if self.fire_timer > 0:
-                self.health -= 5
-                s.add_text(self.position, "5", C(255, 150, 0))
-                self.fire_timer -= 60
+                self.health -= nucleo.DANO_FUEGO
+                s.add_text(self.position, str(nucleo.DANO_FUEGO), C(255, 150, 0))
+                self.fire_timer -= nucleo.TICK_ESTADOS
         speed = self.speed_base * mult
         if self.freeze_timer > 0:
-            speed *= 0.45
+            speed *= nucleo.FACTOR_CONGELADO
             self.freeze_timer -= 1 * mult
         # Animación de caminar (a mitad de frecuencia: mismo aspecto, mitad de coste)
         if int(self.anim_frame) & 1 == 0:
@@ -783,25 +639,9 @@ class Tower(Entity):
         self.session.select_tower(self)
 
     def _apply_global_improvements(self):
-        boost = 1.0 + 0.10 * PERFIL_JUGADOR["mejoras"]["dano"]
-        if PERFIL_JUGADOR["mejoras"]["dano"] == 3:
-            boost = 1.40
-        self.damage = int(self.stats["daño"] * boost)
+        self.damage, rango_px, self.cooldown = nucleo.stats_torre(self.tipo, self.stats, PERFIL_JUGADOR["mejoras"])
         # Bonus de altura: +1 de rango por cada nivel de altura de la celda
-        self.range = self.stats["rango"] * PX + (self.alt if self.stats["rango"] > 0 else 0)
-        self.cooldown = self.stats["cooldown"]
-        if self.tipo == "fuego":
-            if PERFIL_JUGADOR["mejoras"]["upg_fuego"] >= 1:
-                self.damage += 10
-            if PERFIL_JUGADOR["mejoras"]["upg_fuego"] >= 2:
-                self.range += 20 * PX
-            if PERFIL_JUGADOR["mejoras"]["upg_fuego"] >= 3:
-                self.damage += 20
-        elif self.tipo == "magia":
-            if PERFIL_JUGADOR["mejoras"]["upg_arcana"] >= 1:
-                self.damage += 15
-            if PERFIL_JUGADOR["mejoras"]["upg_arcana"] >= 2:
-                self.cooldown = max(5, int(self.cooldown * 0.9))
+        self.range = rango_px * PX + (self.alt if self.stats["rango"] > 0 else 0)
         self.range_sq = self.range * self.range
 
     def _build_body(self):
@@ -848,7 +688,7 @@ class Tower(Entity):
                           enabled=False, double_sided=True)
 
     def upgrade_cost(self):
-        return int(self.stats["costo"] * (0.8 * self.level))
+        return nucleo.costo_mejora(self.stats["costo"], self.level)
 
     def upgrade(self):
         self.level += 1
@@ -864,9 +704,8 @@ class Tower(Entity):
             else:
                 self.session.cap_mana += cant // 2
         else:
-            self.damage = int(self.damage * 1.25)
-            self.cooldown = max(5, int(self.cooldown * 0.95))
-            self.range = self.range * 1.05
+            self.damage, self.cooldown = nucleo.mejorar_combate(self.damage, self.cooldown)
+            self.range = self.range * nucleo.FACTOR_RANGO_MEJORA
             self.range_sq = self.range * self.range
             self.aro.scale = self.range * 2
         self.cuerpo.scale_y = self.h + self.level * 0.06
@@ -912,11 +751,11 @@ class Tower(Entity):
         if not targets:
             self.timer = 8  # sin objetivos: reintentar en unos ticks (ahorra CPU)
             return
-        target = max(targets, key=lambda e: e.progress)
+        target = nucleo.elegir_objetivo(targets)
         origen = self.position + Vec3(0, self.h + 0.3, 0)
         s.projectiles.append(Projectile(s, origen, target, self.damage, self.tipo))
         self.timer = self.cooldown
-        SONIDOS.play({"canon": "canon", "veneno": "poison", "fuego": "fire", "magia": "magia"}.get(self.tipo, "shoot"))
+        SONIDOS.play(nucleo.sonido_disparo(self.tipo))
 
 
 # --- PROYECTIL ---
@@ -938,7 +777,7 @@ class Projectile(Entity):
         self.tipo = tipo
         self.col = col
         self.active = True
-        self.speed = (16 if tipo == "magia" else 12) * PX
+        self.speed = nucleo.velocidad_proyectil(tipo) * PX
 
     def step(self, mult):
         if not self.active or self.target.eliminado or self.target.is_dead():
@@ -963,18 +802,18 @@ class Projectile(Entity):
         s.add_burst(t.position + Vec3(0, t.r, 0), self.col, 5 if heavy else 2)
         inmune = t.data.get("inmune", ())
         if self.tipo == "hielo" and "hielo" not in inmune:
-            t.freeze_timer = 90
+            t.freeze_timer = nucleo.DURACION_CONGELACION
         elif self.tipo == "veneno" and "veneno" not in inmune:
             t.poison_stacks += 1
-            t.poison_timer = 300 + (120 if PERFIL_JUGADOR["mejoras"]["upg_veneno"] >= 2 else 0)
+            t.poison_timer = nucleo.duracion_veneno(PERFIL_JUGADOR["mejoras"])
         elif self.tipo == "fuego" and "fuego" not in inmune:
-            t.fire_timer = 180
-        if self.tipo == "magia" and PERFIL_JUGADOR["mejoras"]["upg_arcana"] >= 3:
+            t.fire_timer = nucleo.DURACION_FUEGO
+        if self.tipo == "magia" and nucleo.tiene_area_arcana(PERFIL_JUGADOR["mejoras"]):
             for e in s.enemies:
                 if e is not t:
                     dx, dz = e.x - t.x, e.z - t.z
-                    if dx * dx + dz * dz < (80 * PX) ** 2:
-                        splash = int(self.damage * 0.5)
+                    if dx * dx + dz * dz < (nucleo.RADIO_AREA_ARCANA * PX) ** 2:
+                        splash = nucleo.dano_area_arcana(self.damage)
                         e.health -= splash
                         s.add_text(e.position, str(splash), C(200, 50, 200))
         SONIDOS.play("hit")
@@ -1008,7 +847,7 @@ class GameSession(Entity):
         elif self.es_desierto:
             self.paths = [RUTA_1, RUTA_2, RUTA_3]
         else:
-            self.paths = niveles.construir_caminos(self.nivel, PathBuilder.connect_grid, escala=3)
+            self.paths = niveles.construir_caminos(self.nivel, escala=3)
         self.path_cells = {cell for path in self.paths for cell in path}
         # Celdas ocupadas por los castillos (plataforma de ~5.6x5.6 alrededor de cada meta)
         self.castle_cells = {(mx + ox, my + oy) for (mx, my) in {p[-1] for p in self.paths}
@@ -1288,9 +1127,9 @@ class GameSession(Entity):
             self._cobrar_oro()
             self.ui.show_end()
             return
-        self.enemies_remaining = 1 if self.wave % 5 == 0 else round((5 + self.wave * 2) * self._datos_nivel("enemigos_x", 1.0))
+        self.enemies_remaining = nucleo.enemigos_en_oleada(self.wave, self._datos_nivel("enemigos_x", 1.0))
         if hasattr(self, "ui"):
-            texto = f"OLEADA {self.wave}" + ("  ·  ¡JEFE!" if self.wave % 5 == 0 else "")
+            texto = f"OLEADA {self.wave}" + ("  ·  ¡JEFE!" if nucleo.es_oleada_jefe(self.wave) else "")
             # Las oleadas múltiplo de 5 son solo de jefe: el enemigo nuevo aparece en la siguiente
             debut = self.wave - 1 + self._datos_nivel("adelanto", 0)
             if debut in DEBUTS:
@@ -1298,13 +1137,11 @@ class GameSession(Entity):
             self.ui.announce(texto)
 
     def _datos_nivel(self, clave, defecto):
-        if self.modo == "campana" and self.nivel in niveles.NIVELES:
-            return niveles.NIVELES[self.nivel][clave]
-        return defecto
+        return niveles.dato(self.modo, self.nivel, clave, defecto)
 
     def _choose_enemy_type(self):
         w = self.wave + self._datos_nivel("adelanto", 0)
-        if self.wave % 5 == 0:
+        if nucleo.es_oleada_jefe(self.wave):
             return "boss"
         if w < 3:
             return "goblin"
@@ -1339,12 +1176,8 @@ class GameSession(Entity):
                 return tipo
         return "goblin"
 
-    def _gold_multiplier(self):
-        level = PERFIL_JUGADOR["mejoras"]["oro"]
-        return 1.0 + (0.2 * level if level < 3 else 0.7)
-
     def _handle_enemy_killed(self, enemy):
-        reward = int(enemy.data["reward"] * self._gold_multiplier())
+        reward = nucleo.recompensa(enemy.data, PERFIL_JUGADOR["mejoras"])
         reward = max(0, min(reward, self.cap_oro - self.money))
         self.money += reward
         self.gold_earned += reward
@@ -1396,7 +1229,7 @@ class GameSession(Entity):
                 tipo = self._choose_enemy_type()
                 enemigo = Enemy(self, tipo, self.wave, self.paths)
                 self.enemies.append(enemigo)
-                if "boss" in tipo:
+                if nucleo.es_jefe(tipo):
                     self.boss_target = enemigo
                 self.enemies_remaining -= 1
         elif not self.enemies:
@@ -1420,7 +1253,7 @@ class GameSession(Entity):
                 e.eliminado = True
                 if e is self.boss_target:
                     self.boss_target = None
-                self.lives -= e.data.get("vidas", 5 if "boss" in e.tipo else 1)
+                self.lives -= nucleo.vidas_que_quita(e.tipo, e.data)
                 destroy(e)
                 if self.lives <= 0:
                     self.lives = 0

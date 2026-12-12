@@ -2,7 +2,7 @@
 
 Compartido por juego.py (2D) y juego3d.py (3D). Las coordenadas están en la
 rejilla original de 40x22 celdas; la versión 3D las escala x3.
-El nivel 5 (desierto) sigue definido en cada juego.
+El nivel 5 (desierto) está en nucleo.py.
 
 Cada nivel tiene:
 - nombre: texto del menú de campaña.
@@ -16,6 +16,8 @@ Cada nivel tiene:
 - oro_inicial: oro al empezar.
 - paleta: colores (suelo claro, suelo oscuro, camino) para variar el bosque.
 """
+
+import nucleo
 
 NIVELES = {
     # Un solo camino largo en S: nivel de aprendizaje.
@@ -87,17 +89,14 @@ def oleadas_nivel(nivel):
     return NIVELES[nivel]["oleadas"] if nivel in NIVELES else OLEADAS_DESIERTO
 
 
-def construir_caminos(nivel, connect, escala=1):
-    """Devuelve las rutas del nivel como listas de celdas (gx, gy).
+def dato(modo, nivel, clave, defecto):
+    """Ajuste `clave` del nivel en campaña; `defecto` en infinito o en el desierto."""
+    if modo == "campana" and nivel in NIVELES:
+        return NIVELES[nivel][clave]
+    return defecto
 
-    connect(a, b) debe devolver las celdas entre a y b, ambos incluidos.
-    """
-    rutas = []
-    for kps in NIVELES[nivel]["caminos"]:
-        kps = [(x * escala, y * escala) for x, y in kps]
-        ruta = []
-        for a, b in zip(kps[:-1], kps[1:]):
-            ruta.extend(connect(a, b)[:-1])
-        ruta.append(kps[-1])
-        rutas.append(ruta)
-    return rutas
+
+def construir_caminos(nivel, escala=1):
+    """Devuelve las rutas del nivel como listas de celdas (gx, gy)."""
+    return [nucleo._unir([(x * escala, y * escala) for x, y in kps])
+            for kps in NIVELES[nivel]["caminos"]]
