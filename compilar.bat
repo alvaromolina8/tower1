@@ -50,7 +50,7 @@ if %errorlevel% neq 0 (
     pip install pyinstaller
 )
 echo Iniciando compilacion...
-pyinstaller --onefile --windowed juego.py -n "Rogue Tower"
+pyinstaller --onefile --windowed --add-data "menu.png;." juego.py -n "Rogue Tower"
 echo.
 echo EXE generado en: dist\Rogue Tower.exe
 pause
@@ -71,7 +71,7 @@ python -m pip list | find "pyinstaller" >nul
 if %errorlevel% neq 0 (
     pip install pyinstaller
 )
-pyinstaller --onefile --windowed juego.py -n "Rogue Tower"
+pyinstaller --onefile --windowed --add-data "menu.png;." juego.py -n "Rogue Tower"
 echo EXE completado en: dist\Rogue Tower.exe
 pause
 exit /b 0
