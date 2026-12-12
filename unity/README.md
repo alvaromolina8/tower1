@@ -1,0 +1,75 @@
+# Rogue Tower 3D en Unity
+
+Versión en Unity (C#) del tower defense de `juego3d.py`. Tiene la misma jugabilidad y los mismos
+datos que la versión Python: 6 torres de combate y 4 de recursos, maná, los 17 enemigos con jefes,
+oleadas, el árbol de habilidades, la campaña de 5 niveles y el modo infinito con 3 dificultades.
+
+Todo se genera por código (mapa, modelos, sonidos, menús), así que no hay escenas ni prefabs que montar:
+al pulsar Play el juego arranca solo.
+
+## Abrirlo por primera vez (Windows, todo en el disco D)
+
+1. **Unity Hub**: descárgalo de <https://unity.com/download> e instálalo en `D:\Unity\Hub`
+   (el instalador deja elegir la carpeta).
+2. En Unity Hub, antes de instalar nada: **Preferences > Installs** y pon
+   **Installs location** = `D:\Unity\Editors` y **Downloads location** = `D:\Unity\Downloads`.
+3. **Installs > Install Editor** y elige **Unity 6.7 LTS** (vale cualquier Unity 6). Basta con el módulo
+   *Windows Build Support (Mono)*, que ya viene por defecto.
+4. **Projects > Add > Add project from disk** y elige la carpeta `D:\proyectos\tower1\unity`.
+   Si Hub pregunta por la versión, elige la que instalaste.
+5. Al abrirse, el proyecto se configura solo (tarda unos minutos la primera vez):
+   instala URP, crea la escena `Assets/RogueTower/Escenas/Juego.unity` y los materiales.
+   En la consola sale *"[Rogue Tower] Proyecto listo"*.
+6. Pulsa **Play** (▶). Si en algún momento algo no se ve bien, usa el menú
+   **Rogue Tower > Configurar proyecto** y vuelve a pulsar Play.
+
+Para que Unity no llene el disco C con su caché de paquetes, crea antes de abrir el proyecto
+la variable de entorno de usuario `UPM_CACHE_ROOT` = `D:\Unity\Cache\upm`
+(Inicio > "variables de entorno" > Variables de usuario > Nueva) y reinicia Unity Hub.
+
+## Crear el .exe
+
+**File > Build Profiles** (o *Build Settings*), plataforma **Windows**, y **Build**. Elige una carpeta
+en D, por ejemplo `D:\proyectos\RogueTowerBuild`. La escena `Juego` ya está en la lista.
+
+## Controles
+
+WASD o flechas mueven la cámara (Shift más rápido), clic derecho la rota e inclina, la rueda hace zoom
+(Q/E también rotan, R/F zoom). ESPACIO pausa, ESC vuelve al menú.
+
+## Guardado
+
+Usa el **mismo archivo** que la versión Python (`%APPDATA%\RogueTower\partida_3d.json`), así que el oro
+global, los niveles desbloqueados y el árbol de habilidades se comparten entre las dos versiones.
+
+## Archivos
+
+| Archivo | Qué es | En Python |
+|---------|--------|-----------|
+| `Scripts/Datos.cs` | Torres, enemigos, árbol de mejoras y fórmulas | `nucleo.py` + datos de `juego3d.py` |
+| `Scripts/Caminos.cs` | Niveles de campaña y generador de caminos | `niveles.py` + `PathBuilder` |
+| `Scripts/Perfil.cs` | Progreso del jugador (JSON) | `guardado.py` |
+| `Scripts/Partida.cs` | Oleadas, economía, colocación de torres y HUD | `GameSession`, `GameUI` |
+| `Scripts/Mapa.cs` | Alturas, terreno, decoración, castillo y portales | `_build_map` y ayudantes |
+| `Scripts/Torre.cs` | Torres: disparo, producción, mejoras y modelos | `Tower` |
+| `Scripts/Enemigo.cs` | Enemigos: movimiento, estados, curación y modelos | `Enemy` |
+| `Scripts/Proyectil.cs` | Proyectiles y efectos al impactar | `Projectile` |
+| `Scripts/Efectos.cs` | Textos flotantes y partículas | `FloatingText3D`, `add_burst` |
+| `Scripts/CamaraRTS.cs` | Cámara libre | `CamaraRTS` |
+| `Scripts/Juego.cs` | Arranque, menús, árbol de habilidades y luz | `MenuPrincipal`, `SkillMenu`, `visual3d.py` |
+| `Scripts/UI.cs` | Ayudantes para crear la interfaz (uGUI) por código | — |
+| `Scripts/Graficos.cs` | Mallas procedurales y materiales | modelos de Ursina |
+| `Scripts/Sonidos.cs` | Sonidos sintetizados | `SoundManager` |
+| `Scripts/Entrada.cs` | Teclado y ratón (Input System nuevo o clásico) | — |
+| `Editor/ConfiguracionInicial.cs` | Configura URP, escena y materiales al abrir | — |
+
+## Cambios respecto a la versión Python
+
+Mejoras que no cambian la jugabilidad:
+
+- Sombras reales del sol (URP) y luces de color en antorchas, portales y torres Infernal y Arcana.
+- Los enemigos giran suavemente en las curvas en vez de dar un salto.
+- Los sonidos no "chirrían" en los barridos de frecuencia, no se saturan cuando disparan muchas
+  torres a la vez y varían un poco de tono.
+- El anillo de alcance de las torres tiene un borde marcado y el panel de la torre seleccionada muestra el daño.
+- El HUD muestra la oleada actual sobre el total en la campaña ("Oleada 3/10").

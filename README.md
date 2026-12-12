@@ -16,6 +16,11 @@ Controles: WASD mueve la cámara, clic derecho la rota e inclina, la rueda hace 
 Modos: campaña de 5 niveles, modo infinito y árbol de habilidades con el oro ganado.
 El progreso se guarda solo (en Windows, en `%APPDATA%\RogueTower`).
 
+## Versión Unity
+
+En la carpeta [`unity/`](unity/) está el mismo juego rehecho en Unity (C#). Cómo abrirlo y qué
+cambia: [unity/README.md](unity/README.md).
+
 ## Crear el .exe
 
 ```bash
