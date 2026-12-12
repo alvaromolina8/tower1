@@ -34,6 +34,7 @@ def build_exe_windows():
             "--windowed",
             "--name=RogueTower",
             "--icon=NONE",
+            f"--add-data=menu.png{os.pathsep}.",
             "juego.py"
         ], check=True)
         
