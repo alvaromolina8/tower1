@@ -1,0 +1,25 @@
+# Unity: carpetas que se regeneran solas (no se suben al repo)
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.pidb
+*.booproj
+*.pdb
+*.mdb
+*.apk
+*.aab
+.vs/
+.vscode/
+.idea/
+.DS_Store
