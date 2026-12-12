@@ -27,9 +27,11 @@ namespace RogueTower
         string tinteActual = "";
         float barRatio = 1f;
         Color32 baseColor;
-        Transform pivot, barPivot, barFillPivot;
+        Transform pivot, barPivot, barFillPivot, barLagPivot;
         MeshRenderer barFill;
-        float barW;
+        float barW, barLag = 1f;
+        ModeloEnemigo modelo;   // modelo 3D animado (null = modelo hecho por código)
+        float velActual;
         readonly List<Transform> legs = new List<Transform>(), arms = new List<Transform>(), alas = new List<Transform>();
         readonly List<(MeshRenderer r, float delta, float alfa)> tintables = new List<(MeshRenderer, float, float)>();
 
@@ -83,24 +85,41 @@ namespace RogueTower
             u = 0.34f * mult;
             baseColor = Datos.COLORES_ENEMIGOS[b];
             pivot = Piezas.Nueva(tr, "Pivot").transform;
-            if (b == "lobo" || b == "jinete") CuerpoLobo(baseColor, b == "jinete");
-            else if (b == "caja") CuerpoCaja(baseColor);
-            else if (b == "espectro") CuerpoEspectro(baseColor);
-            else if (b == "dragoncillo") CuerpoDragon(baseColor);
-            else CuerpoHumanoide(baseColor, b);
-            Detalles(baseColor, b);
+            modelo = ModeloEnemigo.Crear(pivot, b, data.blindado);
+            if (modelo != null)
+            {
+                r = modelo.centro;
+                alto = modelo.alto;
+            }
+            else
+            {
+                if (b == "lobo" || b == "jinete") CuerpoLobo(baseColor, b == "jinete");
+                else if (b == "caja") CuerpoCaja(baseColor);
+                else if (b == "espectro") CuerpoEspectro(baseColor);
+                else if (b == "dragoncillo") CuerpoDragon(baseColor);
+                else CuerpoHumanoide(baseColor, b);
+                Detalles(baseColor, b);
+            }
             // Sombra en el suelo
             float ancho = (b == "lobo" || b == "jinete") ? 1.9f : b == "dragoncillo" || b == "caja" ? 2.4f : 1.7f;
             bool largo = b == "lobo" || b == "jinete" || b == "dragoncillo";
             P(tr, Mallas.Disco, new Vector3(0, 0.035f, 0), new Vector3(ancho * u, 1, ancho * u * (largo ? 1.3f : 1)), Datos.C(0, 0, 0, 80), true);
             // Barra de vida (billboard). El jefe usa la barra grande del HUD.
-            barW = 2.1f * u;
-            barPivot = Piezas.Nueva(tr, new Vector3(0, alto + 0.35f, 0)).transform;
+            // Marco oscuro (gris acero si va blindado), fondo, daño reciente (se vacía con retraso) y vida.
+            barW = modelo != null ? Mathf.Clamp(0.5f * alto, 0.65f, 1.5f) : 2.1f * u;
+            barPivot = Piezas.Nueva(tr, new Vector3(0, alto + 0.3f, 0)).transform;
             if (!Datos.EsJefe(tipo))
             {
-                P(barPivot, Mallas.Quad, Vector3.zero, new Vector3(barW, 0.12f, 1), Datos.C(40, 0, 0), true);
+                const float H = 0.11f;
+                var marco = data.blindado ? Datos.C(150, 160, 180) : Datos.C(12, 10, 10);
+                P(barPivot, Mallas.Quad, new Vector3(0, 0, 0.01f), new Vector3(barW + 0.06f, H + 0.06f, 1), marco, true);
+                P(barPivot, Mallas.Quad, Vector3.zero, new Vector3(barW, H, 1), Datos.C(45, 12, 12), true);
+                barLagPivot = Piezas.Nueva(barPivot, new Vector3(-barW / 2, 0, -0.005f)).transform;
+                P(barLagPivot, Mallas.Quad, new Vector3(barW / 2, 0, 0), new Vector3(barW, H, 1), Datos.C(255, 235, 200), true);
                 barFillPivot = Piezas.Nueva(barPivot, new Vector3(-barW / 2, 0, -0.01f)).transform;
-                barFill = P(barFillPivot, Mallas.Quad, new Vector3(barW / 2, 0, 0), new Vector3(barW, 0.12f, 1), Datos.C(60, 220, 60), true);
+                barFill = P(barFillPivot, Mallas.Quad, new Vector3(barW / 2, 0, 0), new Vector3(barW, H, 1), Datos.C(60, 220, 60), true);
+                // brillo superior
+                P(barFillPivot, Mallas.Quad, new Vector3(barW / 2, H * 0.25f, -0.002f), new Vector3(barW, H * 0.3f, 1), Datos.C(255, 255, 255, 70), true);
             }
             barPivot.gameObject.SetActive(false);
         }
@@ -375,6 +394,7 @@ namespace RogueTower
             }
             float speed = speedBase;
             if (freezeTimer > 0) { speed *= Datos.FACTOR_CONGELADO; freezeTimer -= 1; }
+            velActual = speed;
 
             Animar();
 
@@ -427,6 +447,14 @@ namespace RogueTower
 
         void Animar()
         {
+            if (modelo != null)
+            {
+                modelo.Paso(velActual, alto);
+                // Los voladores se balancean un poco arriba y abajo
+                if (ModeloEnemigo.Tabla.TryGetValue(baseTipo, out var cfg) && cfg.flota > 0)
+                    pivot.localPosition = new Vector3(0, Mathf.Sin(animFrame * 0.09f) * 0.08f * cfg.alto, 0);
+                return;
+            }
             float swing = Mathf.Sin(animFrame * 0.28f) * 30;
             for (int i = 0; i < legs.Count; i++) legs[i].localEulerAngles = new Vector3(swing * (i % 3 == 0 ? 1 : -1), 0, 0);
             for (int i = 0; i < arms.Count; i++) arms[i].localEulerAngles = new Vector3(swing * (i == 0 ? -0.7f : 0.7f), 0, 0);
@@ -448,6 +476,7 @@ namespace RogueTower
             string estado = destello > 0 ? "golpe" : freezeTimer > 0 ? "hielo" : fireTimer > 0 ? "fuego" : poisonTimer > 0 ? "veneno" : "";
             if (estado == tinteActual) return;
             tinteActual = estado;
+            if (modelo != null) { modelo.Tinte(estado); return; }
             Color32 baseC;
             switch (estado)
             {
@@ -468,14 +497,35 @@ namespace RogueTower
         /// <summary>Cada frame: barra de vida mirando a la cámara.</summary>
         public void RefrescarBarra(Quaternion rotCamara)
         {
-            if (barFill == null || health >= maxHealth) return;
+            if (barFill == null || health >= maxHealth || eliminado) return;
             barPivot.rotation = rotCamara;
             float ratio = Mathf.Max(0f, health / maxHealth);
-            if (Mathf.Abs(ratio - barRatio) < 0.01f) return;
+            // La parte clara (daño reciente) baja poco a poco hasta la vida actual
+            if (barLag > ratio) { barLag = Mathf.Max(ratio, barLag - Time.unscaledDeltaTime * 0.6f); barLagPivot.localScale = new Vector3(barLag, 1, 1); }
+            else barLag = ratio;
+            if (Mathf.Abs(ratio - barRatio) < 0.005f) return;
+            if (!barPivot.gameObject.activeSelf) { barPivot.gameObject.SetActive(true); barLag = barRatio; barLagPivot.localScale = new Vector3(barLag, 1, 1); }
             barRatio = ratio;
-            barPivot.gameObject.SetActive(true);
             barFillPivot.localScale = new Vector3(ratio, 1, 1);
-            Piezas.Color(barFill, ratio > 0.5f ? Datos.C(60, 220, 60) : ratio > 0.25f ? Datos.C(230, 200, 40) : Datos.C(230, 60, 40), true);
+            Piezas.Color(barFill, ratio > 0.5f ? Datos.C(70, 215, 70) : ratio > 0.25f ? Datos.C(235, 195, 45) : Datos.C(230, 60, 40), true);
+        }
+
+        /// <summary>Lo llama el proyectil al impactar: destello y reacción del modelo.</summary>
+        public void Golpeado()
+        {
+            destello = 4;
+            modelo?.Golpe();
+        }
+
+        /// <summary>Muerte con animación: el cuerpo se queda unos instantes (cae, se hunde) y luego desaparece.</summary>
+        public void Morir()
+        {
+            if (!tr) return;
+            if (barPivot) barPivot.gameObject.SetActive(false);
+            var centro = Pos + new Vector3(0, r, 0);
+            s.efectos.AddMuerte(centro, alto, Datos.EsJefe(tipo) || alto > 2f);
+            modelo?.IniciarMuerte();
+            s.efectos.AddCadaver(tr, pivot, modelo, alto);
         }
 
         public void Destruir() { if (tr) Object.Destroy(tr.gameObject); }
