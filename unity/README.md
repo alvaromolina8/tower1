@@ -53,6 +53,7 @@ global, los niveles desbloqueados y el árbol de habilidades se comparten entre 
 | `Scripts/Mapa.cs` | Alturas, terreno, decoración, castillo y portales | `_build_map` y ayudantes |
 | `Scripts/Torre.cs` | Torres: disparo, producción, mejoras y modelos | `Tower` |
 | `Scripts/Enemigo.cs` | Enemigos: movimiento, estados, curación y modelos | `Enemy` |
+| `Scripts/ModeloEnemigo.cs` | Modelos 3D animados de los enemigos (andar, golpe, muerte) y qué modelo usa cada uno | — |
 | `Scripts/Proyectil.cs` | Proyectiles y efectos al impactar | `Projectile` |
 | `Scripts/Efectos.cs` | Textos flotantes y partículas | `FloatingText3D`, `add_burst` |
 | `Scripts/Entorno/MapaEntorno.cs` | Suelo, desniveles, decoración, playa, agua, islotes y nubes | `_build_map` y ayudantes |
@@ -67,6 +68,8 @@ global, los niveles desbloqueados y el árbol de habilidades se comparten entre 
 | `Scripts/Sonidos.cs` | Sonidos sintetizados | `SoundManager` |
 | `Scripts/Entrada.cs` | Teclado y ratón (Input System nuevo o clásico) | — |
 | `Editor/ConfiguracionInicial.cs` | Configura URP, escena y materiales al abrir | — |
+| `Art/Enemigos/` | FBX de los enemigos (Quaternius y KayKit, CC0), sus créditos y ajustes de importación | — |
+| `../Herramientas/preparar_enemigos.py` | Script de Blender que genera esos FBX desde los packs originales | — |
 | `Editor/ConfiguracionEntorno.cs` | Cielo, agua transparente, sombras y SSAO de URP; importación de `Art/Entorno` | — |
 
 ## Cambios respecto a la versión Python
