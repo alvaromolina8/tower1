@@ -12,6 +12,7 @@ namespace RogueTower
         public int nivel;
         public int? maxWaves;
         public Mapa mapa;
+        public Niebla niebla;
         public Efectos efectos;
         public Transform raizEnemigos, raizTorres, raizProyectiles;
 
@@ -51,6 +52,7 @@ namespace RogueTower
         void Iniciar()
         {
             mapa = new Mapa(transform, modo, nivel, dificultad);
+            niebla = new Niebla(transform, mapa);
             efectos = new Efectos(transform);
             raizEnemigos = Piezas.Nueva(transform, "Enemigos").transform;
             raizTorres = Piezas.Nueva(transform, "Torres").transform;
@@ -76,7 +78,7 @@ namespace RogueTower
 
             hud = new HudPartida(this);
             camara.activa = true;
-            camara.Colocar(new Vector3(Datos.GRID_W / 2f, 0, Datos.GRID_H * 0.3f), 0, 55, 45);
+            camara.Colocar(niebla.CentroInicial, 0, 55, 40);
             StartWave();
         }
 
@@ -180,6 +182,7 @@ namespace RogueTower
             foreach (var e in enemigos) e.RefrescarBarra(rot);
             efectos.Billboard(rot);
             if (ghostTxt) ghostTxt.transform.rotation = rot;
+            niebla.OrientarTexto(rot);
         }
 
         void Paso()
@@ -262,6 +265,8 @@ namespace RogueTower
         {
             Vector2Int? celda = null;
             if (towerChoice != null && selected == null) celda = CeldaBajoRaton();
+            // Sin torre elegida, el ratón sobre la niebla enseña el precio de la zona
+            niebla.ActualizarMarca(towerChoice == null && selected == null ? niebla.ZonaOscuraBajoRaton(camara.cam) : null, money);
             if (!celda.HasValue) { ghost.gameObject.SetActive(false); return; }
             var c = celda.Value;
             int h = mapa.Altura(c.x, c.y);
@@ -285,7 +290,7 @@ namespace RogueTower
         {
             if (towerChoice == null) return false;
             var d = Datos.Torres[towerChoice];
-            return !mapa.celdasCamino.Contains(c) && !celdasTorre.Contains(c) && !mapa.celdasDeco.Contains(c)
+            return niebla.Visible(c) && !mapa.celdasCamino.Contains(c) && !celdasTorre.Contains(c) && !mapa.celdasDeco.Contains(c)
                 && !mapa.celdasCastillo.Contains(c) && money >= d.costo && mana >= d.costoMana;
         }
 
@@ -300,6 +305,11 @@ namespace RogueTower
                 if (rt != null) { Seleccionar(rt.torre); return; }
             }
             if (selected != null) { Deseleccionar(); return; }
+            if (towerChoice == null)
+            {
+                var zona = niebla.ZonaOscuraBajoRaton(camara.cam);
+                if (zona.HasValue) { ComprarZona(zona.Value); return; }
+            }
             var celda = CeldaBajoRaton();
             if (celda.HasValue) Construir(celda.Value);
         }
@@ -334,6 +344,19 @@ namespace RogueTower
             // Tras construir hay que volver a elegir torre en la barra
             towerChoice = null;
             hud.MarcarEleccion();
+        }
+
+        void ComprarZona(Vector2Int z)
+        {
+            var pos = niebla.CentroZona(z) + new Vector3(0, 3.6f, 0);
+            if (!niebla.Comprable(z)) { efectos.AddTexto(pos, "Desbloquea antes una zona vecina", Datos.C(255, 140, 120)); return; }
+            int costo = niebla.CostoSiguiente;
+            if (money < costo) { efectos.AddTexto(pos, "Faltan $" + (costo - money), Datos.C(255, 140, 120)); return; }
+            money -= costo;
+            niebla.Desbloquear(z);
+            Sonidos.Play("buy_upgrade");
+            efectos.AddTexto(niebla.CentroZona(z) + new Vector3(0, 1.5f, 0), "¡Zona desbloqueada! -$" + costo, UI.ORO);
+            efectos.AddBurst(niebla.CentroZona(z) + new Vector3(0, 0.5f, 0), UI.ORO, 8);
         }
 
         public void ElegirTorre(string tipo)
@@ -398,7 +421,7 @@ namespace RogueTower
             float izq = -Mathf.Min(ar, 2.2f) / 2f;
             UI.Panel(root, 0, 0.475f, 3f, 0.06f, Datos.C(25, 18, 10, 170));
             txtEstado = UI.Texto(root, "", izq + 0.03f, 0.475f, 1.1f, UI.TEXTO, -1);
-            UI.Texto(root, "WASD mover | Clic der. rotar | Rueda zoom | ESPACIO pausa | Altura del terreno = +rango", 0, -0.365f, 0.7f, Datos.C(225, 225, 225));
+            UI.Texto(root, "WASD mover | Clic der. rotar | Rueda zoom | ESPACIO pausa | Clic en zona oscura = comprarla", 0, -0.365f, 0.7f, Datos.C(225, 225, 225));
             UI.Boton(root, "MENU/X", izq + 0.08f, 0.41f, 0.13f, 0.045f, Datos.C(150, 50, 50), s.Salir, 0.6f);
             btnPausa = UI.Boton(root, "PAUSA", -izq - 0.19f, 0.475f, 0.12f, 0.045f, UI.BTN, () => { Sonidos.Play("click"); s.paused = !s.paused; }, 0.6f);
             btnVel = UI.Boton(root, "x1", -izq - 0.07f, 0.475f, 0.08f, 0.045f, UI.BTN, () =>
