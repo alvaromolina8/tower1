@@ -153,7 +153,7 @@ namespace RogueTower
                         new Vector2(e.Pos.x + Rnd.Uniforme(-0.5f, 0.5f), e.Pos.z + Rnd.Uniforme(-0.5f, 0.5f))));
                 efectos.AddTexto(e.Pos + new Vector3(0, 0.8f, 0), "¡Se liberan!", Datos.C(255, 190, 110));
             }
-            e.Destruir();
+            e.Morir();
         }
 
         // ---------------- Bucle ----------------
