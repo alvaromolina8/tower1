@@ -1,0 +1,32 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# --- Entornos virtuales ---
+.venv/
+venv/
+env/
+
+# --- PyInstaller (se regeneran al compilar; juego.spec SÍ se sube) ---
+build/
+dist/
+
+# --- Buildozer / Android ---
+.buildozer/
+bin/
+*.apk
+*.aab
+
+# --- Ejecutables generados ---
+*.exe
+
+# --- Capturas de la prueba automática (python juego3d.py --smoke) ---
+smoke_*.png
+
+# --- Editores / sistema ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

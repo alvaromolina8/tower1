@@ -18,12 +18,14 @@ import time
 
 from ursina import (
     Ursina, Entity, Button, Text, camera, mouse, window, scene, held_keys,
-    color, Vec3, Vec2, destroy, clamp, application, DirectionalLight,
+    color, Vec3, destroy, clamp, application, DirectionalLight,
     AmbientLight, Sky, BoxCollider, invoke, Mesh, Texture,
 )
 from ursina.models.procedural.cone import Cone
 from ursina.models.procedural.cylinder import Cylinder
 from ursina.shaders import lit_with_shadows_shader
+
+import guardado
 
 # Shader iluminado para el mundo 3D. Las sombras dinámicas están DESACTIVADAS
 # (renderizar el mapa de sombras de un mapa tan grande era el mayor coste de GPU).
@@ -57,6 +59,12 @@ PERFIL_JUGADOR = {
     "mejoras": {"dano": 0, "oro": 0, "torres": 0, "economia": 0,
                 "upg_veneno": 0, "upg_fuego": 0, "upg_arcana": 0},
 }
+ARCHIVO_GUARDADO = "partida_3d"
+guardado.cargar(PERFIL_JUGADOR, ARCHIVO_GUARDADO)
+
+
+def guardar_perfil():
+    guardado.guardar(PERFIL_JUGADOR, ARCHIVO_GUARDADO)
 
 ARBOLES_MEJORAS = {
     "dano": [
@@ -432,6 +440,7 @@ class Enemy(Entity):
         self.heal_tick = 0
         self._tinte_actual = None
         self._bar_ratio = 1.0
+        self.eliminado = False  # True cuando sale de la partida (muere o llega al castillo)
         self._build_body()
         if "boss" in tipo:
             SONIDOS.play("boss_spawn")
@@ -663,6 +672,8 @@ class Enemy(Entity):
                 self.health -= dmg
                 s.add_text(self.position, str(dmg), C(100, 255, 100))
                 self.poison_timer -= 60
+                if self.poison_timer <= 0:
+                    self.poison_stacks = 0  # el veneno terminó: no acumular para siempre
             if self.fire_timer > 0:
                 self.health -= 5
                 s.add_text(self.position, "5", C(255, 150, 0))
@@ -936,7 +947,7 @@ class Projectile(Entity):
         self.speed = (16 if tipo == "magia" else 12) * PX
 
     def step(self, mult):
-        if not self.active or self.target.is_dead() or not self.target.enabled:
+        if not self.active or self.target.eliminado or self.target.is_dead():
             self.active = False
             return
         objetivo = self.target.position + Vec3(0, self.target.r, 0)
@@ -1003,6 +1014,9 @@ class GameSession(Entity):
         else:
             self.paths = [CAMINO_BOSQUE] if not self.es_desierto else [RUTA_1, RUTA_2, RUTA_3]
         self.path_cells = {cell for path in self.paths for cell in path}
+        # Celdas ocupadas por los castillos (plataforma de ~5.6x5.6 alrededor de cada meta)
+        self.castle_cells = {(mx + ox, my + oy) for (mx, my) in {p[-1] for p in self.paths}
+                             for ox in range(-3, 4) for oy in range(-3, 4)}
 
         if self.es_desierto:
             suelo_col, suelo_col2, camino_col = C(237, 201, 175), C(210, 180, 140), C(180, 150, 120)
@@ -1225,6 +1239,7 @@ class GameSession(Entity):
         self.lives = 20
         self.wave = 1
         self.gold_earned = 0
+        self._oro_cobrado = False
         self.enemies = []
         self.towers = []
         self.projectiles = []
@@ -1272,14 +1287,15 @@ class GameSession(Entity):
             self.state = "VICTORIA"
             if self.nivel == PERFIL_JUGADOR["niveles_desbloqueados"]:
                 PERFIL_JUGADOR["niveles_desbloqueados"] += 1
-            PERFIL_JUGADOR["oro_global"] += self.gold_earned
+            self._cobrar_oro()
             self.ui.show_end()
             return
         self.enemies_remaining = 1 if self.wave % 5 == 0 else 5 + self.wave * 2
         if hasattr(self, "ui"):
             texto = f"OLEADA {self.wave}" + ("  ·  ¡JEFE!" if self.wave % 5 == 0 else "")
-            if self.wave in DEBUTS:
-                texto += f"  ·  ¡Nuevo enemigo: {DEBUTS[self.wave]}!"
+            # Las oleadas múltiplo de 5 son solo de jefe: el enemigo nuevo aparece en la siguiente
+            if (self.wave - 1) in DEBUTS:
+                texto += f"  ·  ¡Nuevo enemigo: {DEBUTS[self.wave - 1]}!"
             self.ui.announce(texto)
 
     def _choose_enemy_type(self):
@@ -1336,6 +1352,7 @@ class GameSession(Entity):
             self.boss_target = None
         if enemy in self.enemies:
             self.enemies.remove(enemy)
+        enemy.eliminado = True
         # Al morir, algunos enemigos liberan a otros (caja de ogros, nigromante...)
         sp = enemy.data.get("spawn_muerte")
         if sp and self.state == "JUGANDO":
@@ -1366,6 +1383,8 @@ class GameSession(Entity):
         self.ui.refresh_hud()
 
     def _step(self):
+        if self.state != "JUGANDO":
+            return
         if self.enemies_remaining > 0:
             self.spawn_timer += 1
             if self.spawn_timer > 60:
@@ -1394,6 +1413,7 @@ class GameSession(Entity):
             llego = e.step(1)
             if llego:
                 self.enemies.remove(e)
+                e.eliminado = True
                 if e is self.boss_target:
                     self.boss_target = None
                 self.lives -= e.data.get("vidas", 5 if "boss" in e.tipo else 1)
@@ -1401,8 +1421,9 @@ class GameSession(Entity):
                 if self.lives <= 0:
                     self.lives = 0
                     self.state = "DERROTA"
-                    PERFIL_JUGADOR["oro_global"] += self.gold_earned
+                    self._cobrar_oro()
                     self.ui.show_end()
+                    return
         for t in self.texts[:]:
             t.step(1)
             if t.life <= 0:
@@ -1465,7 +1486,7 @@ class GameSession(Entity):
             return False
         d = TIPOS_TORRES[self.tower_choice]
         return ((gx, gy) not in self.path_cells and (gx, gy) not in self.tower_cells
-                and (gx, gy) not in self.deco_cells
+                and (gx, gy) not in self.deco_cells and (gx, gy) not in self.castle_cells
                 and self.money >= d["costo"] and self.mana >= d.get("costo_mana", 0))
 
     def select_tower(self, torre):
@@ -1512,8 +1533,15 @@ class GameSession(Entity):
             self.paused = not self.paused
             self.ui.refresh_hud()
 
+    def _cobrar_oro(self):
+        """Pasa el oro de la partida al oro global una sola vez."""
+        if not self._oro_cobrado:
+            self._oro_cobrado = True
+            PERFIL_JUGADOR["oro_global"] += self.gold_earned
+            guardar_perfil()
+
     def salir(self):
-        PERFIL_JUGADOR["oro_global"] += self.gold_earned
+        self._cobrar_oro()
         self.destruir()
         mostrar_menu()
 
@@ -1770,6 +1798,7 @@ class SkillMenu:
         if PERFIL_JUGADOR["oro_global"] >= nodo["costo"]:
             PERFIL_JUGADOR["oro_global"] -= nodo["costo"]
             PERFIL_JUGADOR["mejoras"][key] += 1
+            guardar_perfil()
             SONIDOS.play("buy_upgrade")
             self.refresh()
 

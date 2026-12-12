@@ -3,30 +3,28 @@ title = Rogue Tower
 package.name = roguetowr
 package.domain = org.roguetowr
 
+# Buildozer arranca main.py, que lanza la versión 2D (juego.py).
+# La versión 3D (Ursina/Panda3D) no funciona en Android y se excluye del APK.
 source.dir = .
-source.include_exts = py,png,jpg,kv,atlas,ttf
-source.exclude_patterns = build/*,bin/*,.git/*
+source.include_exts = py,png
+source.exclude_dirs = .venv,venv,build,dist,bin,__pycache__,.buildozer,.git
+source.exclude_patterns = juego3d.py,juego_backup.py,compilar.py,smoke_*.png
 
 version = 1.0
 
-requirements = python3,kivy,pygame
+# pygame funciona en Android con el bootstrap sdl2 (no hace falta kivy)
+requirements = python3,pygame
+p4a.bootstrap = sdl2
 
-permissions = INTERNET
-
-orientation = portrait
-
+# El juego está diseñado en horizontal (1280x720)
+orientation = landscape
 fullscreen = 1
 
-android.permissions = INTERNET
-android.api = 31
+android.api = 33
 android.minapi = 21
-android.ndk = 25b
+android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
 
-# Kivy-specific settings
-p4a.branch = develop
-p4a.requirements = python3,kivy,pygame,pyjnius
-
-# Build settings
+[buildozer]
 log_level = 2
 warn_on_root = 1

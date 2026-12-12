@@ -5,22 +5,24 @@ import sys
 import array
 import os
 
+import guardado
+
 # --- CONFIGURACIÓN ---
 pygame.init()
-pygame.mixer.init(frequency=44100, size=-16, channels=1, buffer=512)
+try:
+    pygame.mixer.init(frequency=44100, size=-16, channels=1, buffer=512)
+    AUDIO_OK = True
+except Exception:
+    AUDIO_OK = False  # sin audio (algunos móviles/PCs): el juego sigue sin sonido
 
 ANCHO_LOGICO, ALTO_LOGICO = 1280, 720
 GRID_SIZE = 32
 GRID_W = ANCHO_LOGICO // GRID_SIZE
 GRID_H = ALTO_LOGICO // GRID_SIZE
 
-# Detectar si es móvil por variable de entorno o tamaño de pantalla
-ES_MOVIL = os.environ.get("KIVY_CORE_METRICS_DENSITY", "").lower() == "medium" or pygame.display.get_surface() is None
-if ES_MOVIL:
-    flags = pygame.FULLSCREEN
-else:
-    flags = pygame.FULLSCREEN | pygame.SCALED
-VENTANA = pygame.display.set_mode((ANCHO_LOGICO, ALTO_LOGICO), flags)
+# SCALED dibuja a 1280x720 y lo escala a la pantalla real (PC o móvil) con bandas
+# si hace falta, y traduce los toques/clics a coordenadas lógicas automáticamente.
+VENTANA = pygame.display.set_mode((ANCHO_LOGICO, ALTO_LOGICO), pygame.FULLSCREEN | pygame.SCALED)
 pygame.display.set_caption("Rogue Tower: Master Edition")
 
 # --- PALETA ---
@@ -65,6 +67,12 @@ PERFIL_JUGADOR = {
         "upg_arcana": 0,
     },
 }
+ARCHIVO_GUARDADO = "partida_2d"
+guardado.cargar(PERFIL_JUGADOR, ARCHIVO_GUARDADO)
+
+
+def guardar_perfil():
+    guardado.guardar(PERFIL_JUGADOR, ARCHIVO_GUARDADO)
 
 ARBOLES_MEJORAS = {
     "dano": [
@@ -331,7 +339,8 @@ VIGNETTE = _build_vignette()
 class SoundManager:
     def __init__(self):
         self.sounds = {}
-        self._create_sounds()
+        if AUDIO_OK:
+            self._create_sounds()
 
     def _create_wave(self, freq_start, freq_end, duration, volume=0.5, tipo="sine"):
         sample_rate = 44100
@@ -828,6 +837,8 @@ class Enemy:
                 self.health -= poison_damage
                 session.texts.append(FloatingText(self.x, self.y - 30, str(poison_damage), (100, 255, 100)))
                 self.poison_timer -= 60
+                if self.poison_timer <= 0:
+                    self.poison_stacks = 0  # el veneno terminó: no acumular para siempre
             if self.fire_timer > 0:
                 self.health -= 5
                 session.texts.append(FloatingText(self.x, self.y - 30, "5", (255, 150, 0)))
@@ -1451,6 +1462,7 @@ class GameSession:
             if self.nivel == PERFIL_JUGADOR["niveles_desbloqueados"]:
                 PERFIL_JUGADOR["niveles_desbloqueados"] += 1
             PERFIL_JUGADOR["oro_global"] += self.gold_earned
+            guardar_perfil()
             return
         self.enemies_remaining = 1 if self.wave % 5 == 0 else 5 + self.wave * 2
 
@@ -1458,6 +1470,8 @@ class GameSession:
         if self.state != "JUGANDO" or self.paused:
             return
         for _ in range(1 if self.speed == 1 else 2):
+            if self.state != "JUGANDO":
+                break
             if self.enemies_remaining > 0:
                 self.spawn_timer += 1
                 if self.spawn_timer > 60:
@@ -1474,7 +1488,7 @@ class GameSession:
             for tower in self.towers:
                 tower.update(self)
             for projectile in self.projectiles[:]:
-                result = projectile.update(self)
+                projectile.update(self)
                 if not projectile.active:
                     self.projectiles.remove(projectile)
             for enemy in self.enemies[:]:
@@ -1488,8 +1502,11 @@ class GameSession:
                         self.boss_target = None
                     self.lives -= 5 if "boss" in enemy.tipo else 1
                     if self.lives <= 0:
+                        self.lives = 0
                         self.state = "DERROTA"
                         PERFIL_JUGADOR["oro_global"] += self.gold_earned
+                        guardar_perfil()
+                        break
             for v in self.vfx[:]:
                 v.update(1)
                 if v.life <= 0:
@@ -1692,6 +1709,7 @@ class GameSession:
         if self.btn_menu.collidepoint(mx, my):
             SONIDOS.play("click")
             PERFIL_JUGADOR["oro_global"] += self.gold_earned
+            guardar_perfil()
             return "salir"
         if self.btn_pause.collidepoint(mx, my):
             SONIDOS.play("click")
@@ -1876,6 +1894,7 @@ class SkillMenu:
                 if rect.collidepoint(mx, my) and PERFIL_JUGADOR["oro_global"] >= node["costo"]:
                     PERFIL_JUGADOR["oro_global"] -= node["costo"]
                     PERFIL_JUGADOR["mejoras"][key] += 1
+                    guardar_perfil()
                     SONIDOS.play("buy_upgrade")
         return None
 
@@ -2024,47 +2043,30 @@ def main():
     menu = MenuPrincipal()
     skills = SkillMenu()
     partida = None
+    # Tecla de volver: ESC en PC y botón "atrás" en Android
+    teclas_volver = {pygame.K_ESCAPE, getattr(pygame, "K_AC_BACK", pygame.K_ESCAPE)}
     while True:
         reloj.tick(60)
         for evento in pygame.event.get():
             if evento.type == pygame.QUIT:
+                guardar_perfil()
                 sys.exit()
-            if evento.type == pygame.KEYDOWN and evento.key == pygame.K_ESCAPE:
+            if evento.type == pygame.KEYDOWN and evento.key in teclas_volver:
                 if estado == "JUEGO":
-                    PERFIL_JUGADOR["oro_global"] += partida.gold_earned
+                    if partida.state == "JUGANDO":
+                        PERFIL_JUGADOR["oro_global"] += partida.gold_earned
+                        guardar_perfil()
                     estado = "MENU"
                     partida = None
                 elif estado == "MEJORAS":
                     estado = "MENU"
                 else:
+                    guardar_perfil()
                     sys.exit()
-            # Soporte para mouse
+            # Clic de ratón. En móvil, SDL convierte cada toque en un clic (ya escalado
+            # por SCALED), así que NO se procesa también FINGERDOWN: contaría doble.
             if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
-                mx, my = pygame.mouse.get_pos()
-                if estado == "MENU":
-                    resultado = menu.click(mx, my)
-                    if resultado == "abrir_mejoras":
-                        estado = "MEJORAS"
-                    elif resultado and resultado.startswith("inf_"):
-                        dificultad = resultado.split("_")[1]
-                        partida = GameSession("infinito", dificultad_infinita=dificultad)
-                        estado = "JUEGO"
-                        menu.difficulty_mode = False
-                    elif resultado and resultado.startswith("lvl_"):
-                        nivel = int(resultado.split("_")[1])
-                        partida = GameSession("campana", max_waves=10 if nivel == 1 else 20, nivel=nivel)
-                        estado = "JUEGO"
-                elif estado == "MEJORAS":
-                    if skills.click(mx, my) == "volver":
-                        estado = "MENU"
-                elif estado == "JUEGO":
-                    if partida.click(mx, my) == "salir":
-                        estado = "MENU"
-                        partida = None
-            # Soporte para táctil (FINGERDOWN)
-            if evento.type == pygame.FINGERDOWN:
-                mx = int(evento.x * ANCHO_LOGICO)
-                my = int(evento.y * ALTO_LOGICO)
+                mx, my = evento.pos
                 if estado == "MENU":
                     resultado = menu.click(mx, my)
                     if resultado == "abrir_mejoras":

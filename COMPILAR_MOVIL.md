@@ -1,5 +1,12 @@
 # Rogue Tower - Guía de Compilación para Móvil
 
+> **Importante: qué versión va al móvil**
+> - El APK de Android usa la **versión 2D** (`juego.py`, pygame). Buildozer arranca `main.py`, que la lanza.
+> - La **versión 3D** (`juego3d.py`) usa Ursina/Panda3D, que **no funciona en Android**: solo se puede jugar en PC
+>   y se excluye del APK automáticamente (ver `buildozer.spec`).
+> - Buildozer solo funciona en **Linux, macOS o WSL2** (no en Windows directamente).
+> - El progreso (oro global, niveles y habilidades) se guarda solo, también en el móvil.
+
 ## 📱 Opción 1: APK para Android (Recomendado)
 
 ### Requisitos:
