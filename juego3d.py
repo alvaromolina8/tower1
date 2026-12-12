@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 """
 ROGUE TOWER 3D: MASTER EDITION (v2)
-Port 3D del juego original (juego.py) usando Ursina (Panda3D).
+Tower defense en 3D con Ursina (Panda3D). Empezó como port de una versión 2D en pygame
+que ya no está en el proyecto.
 - Cámara libre: WASD mover, clic derecho rotar/inclinar, rueda zoom (Q/E también rotan, R/F zoom).
 - Mapa x3 (120x66 celdas).
 - Toda la lógica original: torres, enemigos, oleadas, campaña, modo infinito y árbol de habilidades.
 
-Requisitos:  pip install ursina
+Requisitos:  pip install -r requirements.txt   (ursina; pygame solo para el sonido)
 Ejecutar:    python juego3d.py
 """
 import math
@@ -36,7 +37,7 @@ SMOKE = "--smoke" in sys.argv
 
 # --- CONFIGURACIÓN ---
 GRID_W, GRID_H = 120, 66          # Mapa x3 respecto al original (40x22)
-PX = 1.0 / 32.0                   # Conversión px (juego 2D) -> unidades de mundo (1 celda = 1 unidad)
+PX = 1.0 / 32.0                   # Conversión px (escala heredada de la 2D) -> unidades de mundo (1 celda = 1 unidad)
 
 
 def C(r, g, b, a=255):
@@ -62,7 +63,7 @@ guardado.cargar(PERFIL_JUGADOR, ARCHIVO_GUARDADO)
 def guardar_perfil():
     guardado.guardar(PERFIL_JUGADOR, ARCHIVO_GUARDADO)
 
-# Datos comunes con la versión 2D en nucleo.py. Aquí solo va lo propio de la 3D:
+# Datos base en nucleo.py. Aquí solo va lo propio de la 3D:
 # su rama "torres" (se empieza solo con la Vigía), la rama "economía", el maná,
 # las torres de recursos y los enemigos nuevos.
 ARBOLES_MEJORAS = nucleo.construir_arboles(

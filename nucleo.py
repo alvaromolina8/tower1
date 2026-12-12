@@ -1,15 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-Núcleo compartido de Rogue Tower: datos y reglas que usan las dos versiones
-del juego (juego.py en 2D con pygame y juego3d.py en 3D con Ursina).
+Núcleo de Rogue Tower: datos y reglas del juego que usa juego3d.py.
 
-Aquí NO se importa pygame ni ursina: solo hay datos (torres, enemigos, árbol de
-mejoras, sonidos), fórmulas de juego y generación de caminos. Cada versión toma
-lo común de este módulo y le añade lo suyo (por ejemplo, la 3D amplía torres y
-enemigos y tiene su propia rama de desbloqueo de torres).
+Aquí NO se importa ursina: solo hay datos (torres, enemigos, árbol de mejoras,
+sonidos), fórmulas de juego y generación de caminos. juego3d.py toma lo de aquí
+y le añade lo suyo (torres y enemigos extra, rama de desbloqueo de torres, maná...).
 
-Las distancias y velocidades están en "píxeles" del juego 2D (1 celda = 32 px).
-La versión 3D las convierte a unidades de mundo con su constante PX.
+Las distancias y velocidades están en "píxeles" (1 celda = 32 px), heredados de
+la antigua versión 2D. juego3d.py las convierte a unidades de mundo con su constante PX.
 """
 import array
 import copy

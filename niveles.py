@@ -1,7 +1,7 @@
 """Mapas y oleadas de los niveles 1 a 4 de la campaña.
 
-Compartido por juego.py (2D) y juego3d.py (3D). Las coordenadas están en la
-rejilla original de 40x22 celdas; la versión 3D las escala x3.
+Lo usa juego3d.py. Las coordenadas están en la rejilla original de 40x22
+celdas; juego3d.py las escala x3.
 El nivel 5 (desierto) está en nucleo.py.
 
 Cada nivel tiene:
@@ -46,7 +46,6 @@ NIVELES = {
         "paleta": ((52, 150, 80), (40, 124, 66), (176, 160, 118)),
     },
     # Dos entradas (arriba y abajo) que se juntan en el centro.
-    # Nota: las filas 19-21 quedan tapadas por la barra de torres en 2D.
     3: {
         "nombre": "Encrucijada Otoñal",
         "caminos": [

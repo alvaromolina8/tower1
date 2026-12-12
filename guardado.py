@@ -3,7 +3,6 @@
 Guardado del progreso del jugador (oro global, niveles y árbol de habilidades).
 
 El progreso se guarda en un JSON en la carpeta de datos del usuario:
-  - Android:  carpeta privada de la app (ANDROID_PRIVATE)
   - Windows:  %APPDATA%/RogueTower
   - Linux:    ~/.local/share/RogueTower  (o $XDG_DATA_HOME/RogueTower)
   - macOS:    ~/Library/Application Support/RogueTower
@@ -14,8 +13,6 @@ import sys
 
 
 def _carpeta_datos():
-    if os.environ.get("ANDROID_PRIVATE"):
-        return os.environ["ANDROID_PRIVATE"]
     if sys.platform.startswith("win"):
         base = os.environ.get("APPDATA") or os.path.expanduser("~")
     elif sys.platform == "darwin":
