@@ -129,6 +129,9 @@ pip install --upgrade pyinstaller
 ```
 tower/
 ├── juego.py              # Juego principal (actualizado)
+├── juego3d.py            # Versión 3D (Ursina, solo PC)
+├── nucleo.py             # Datos y reglas comunes a la 2D y la 3D
+├── guardado.py           # Guardado del progreso
 ├── compilar.py          # Herramienta compilación Python
 ├── compilar.bat         # Herramienta compilación Batch
 ├── buildozer.spec       # Configuración Android

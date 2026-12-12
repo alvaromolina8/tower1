@@ -2,10 +2,10 @@ import pygame
 import math
 import random
 import sys
-import array
 import os
 
 import guardado
+import nucleo
 
 # --- CONFIGURACIÓN ---
 pygame.init()
@@ -55,18 +55,7 @@ font_md = pygame.font.SysFont("Verdana", 12, bold=True)
 font_lg = pygame.font.SysFont("Verdana", 24, bold=True)
 font_xl = pygame.font.SysFont("Verdana", 40, bold=True)
 
-PERFIL_JUGADOR = {
-    "niveles_desbloqueados": 1,
-    "oro_global": 0,
-    "mejoras": {
-        "dano": 0,
-        "oro": 0,
-        "torres": 0,
-        "upg_veneno": 0,
-        "upg_fuego": 0,
-        "upg_arcana": 0,
-    },
-}
+PERFIL_JUGADOR = nucleo.perfil_nuevo()
 ARCHIVO_GUARDADO = "partida_2d"
 guardado.cargar(PERFIL_JUGADOR, ARCHIVO_GUARDADO)
 
@@ -74,166 +63,15 @@ guardado.cargar(PERFIL_JUGADOR, ARCHIVO_GUARDADO)
 def guardar_perfil():
     guardado.guardar(PERFIL_JUGADOR, ARCHIVO_GUARDADO)
 
-ARBOLES_MEJORAS = {
-    "dano": [
-        {"nombre": "Afilado I", "costo": 200, "desc": "Daño Global +10%"},
-        {"nombre": "Afilado II", "costo": 500, "desc": "Daño Global +20%"},
-        {"nombre": "Afilado III", "costo": 1000, "desc": "Daño Global +40%"},
-    ],
-    "oro": [
-        {"nombre": "Codicia I", "costo": 200, "desc": "Oro x Kill +20%"},
-        {"nombre": "Codicia II", "costo": 600, "desc": "Oro x Kill +40%"},
-        {"nombre": "Codicia III", "costo": 1200, "desc": "Oro x Kill +70%"},
-    ],
-    "torres": [
-        {"nombre": "Desbloqueo Tóxica", "costo": 300, "desc": "Habilita la Torre Tóxica"},
-        {"nombre": "Desbloqueo Infernal", "costo": 800, "desc": "Habilita la Torre Infernal"},
-        {"nombre": "Desbloqueo Arcana", "costo": 1500, "desc": "Habilita la Torre Arcana"},
-    ],
-    "upg_veneno": [
-        {"nombre": "Toxina I", "costo": 300, "desc": "Daño base veneno +2"},
-        {"nombre": "Toxina II", "costo": 600, "desc": "Duración de veneno +2 seg"},
-        {"nombre": "Toxina III", "costo": 1200, "desc": "Daño base veneno +4"},
-    ],
-    "upg_fuego": [
-        {"nombre": "Llama I", "costo": 400, "desc": "Daño de fuego +10"},
-        {"nombre": "Llama II", "costo": 800, "desc": "Rango de ataque +20"},
-        {"nombre": "Llama III", "costo": 1500, "desc": "Daño de fuego +20"},
-    ],
-    "upg_arcana": [
-        {"nombre": "Runa I", "costo": 500, "desc": "Daño arcano +15"},
-        {"nombre": "Runa II", "costo": 1000, "desc": "Vel. Ataque -10%"},
-        {"nombre": "Runa III", "costo": 2500, "desc": "Daño en área (AoE)"},
-    ],
-}
-
-TIPOS_TORRES = {
-    "arquera": {
-        "costo": 50,
-        "rango": 120,
-        "daño": 12,
-        "cooldown": 35,
-        "nombre": "Vigía",
-        "color_top": (200, 180, 100),
-        "color_side": (150, 130, 50),
-        "altura": 28,
-        "ancho": 20,
-    },
-    "canon": {
-        "costo": 120,
-        "rango": 100,
-        "daño": 60,
-        "cooldown": 90,
-        "nombre": "Cañón",
-        "color_top": (80, 80, 90),
-        "color_side": (50, 50, 60),
-        "altura": 24,
-        "ancho": 24,
-    },
-    "hielo": {
-        "costo": 80,
-        "rango": 110,
-        "daño": 5,
-        "cooldown": 25,
-        "nombre": "Frío",
-        "color_top": (100, 240, 255),
-        "color_side": (50, 150, 200),
-        "altura": 32,
-        "ancho": 20,
-    },
-    "veneno": {
-        "costo": 150,
-        "rango": 130,
-        "daño": 4,
-        "cooldown": 20,
-        "nombre": "Tóxica",
-        "color_top": (100, 255, 100),
-        "color_side": (40, 100, 40),
-        "altura": 30,
-        "ancho": 18,
-    },
-    "fuego": {
-        "costo": 200,
-        "rango": 110,
-        "daño": 25,
-        "cooldown": 60,
-        "nombre": "Infernal",
-        "color_top": (255, 100, 50),
-        "color_side": (150, 50, 20),
-        "altura": 36,
-        "ancho": 22,
-    },
-    "magia": {
-        "costo": 250,
-        "rango": 150,
-        "daño": 45,
-        "cooldown": 45,
-        "nombre": "Arcana",
-        "color_top": (180, 80, 255),
-        "color_side": (100, 40, 150),
-        "altura": 34,
-        "ancho": 20,
-    },
-}
-
-TIPOS_ENEMIGOS = {
-    "goblin": {
-        "hp": 20,
-        "vel": 2.8,
-        "reward": 5,
-        "radio": 8,
-        "nombre": "Goblin",
-        "blindado": False,
-    },
-    "goblin_armor": {
-        "hp": 40,
-        "vel": 2.5,
-        "reward": 8,
-        "radio": 9,
-        "nombre": "Goblin Blindado",
-        "blindado": True,
-    },
-    "orco": {
-        "hp": 60,
-        "vel": 1.5,
-        "reward": 15,
-        "radio": 12,
-        "nombre": "Orco",
-        "blindado": False,
-    },
-    "orco_armor": {
-        "hp": 120,
-        "vel": 1.3,
-        "reward": 25,
-        "radio": 13,
-        "nombre": "Orco Blindado",
-        "blindado": True,
-    },
-    "golem": {
-        "hp": 150,
-        "vel": 0.8,
-        "reward": 30,
-        "radio": 16,
-        "nombre": "Troll",
-        "blindado": False,
-    },
-    "golem_armor": {
-        "hp": 300,
-        "vel": 0.7,
-        "reward": 50,
-        "radio": 17,
-        "nombre": "Troll Blindado",
-        "blindado": True,
-    },
-    "boss": {
-        "hp": 1000,
-        "vel": 0.5,
-        "reward": 300,
-        "radio": 35,
-        "nombre": "REY OGRO",
-        "blindado": True,
-    },
-}
+# Datos compartidos con la versión 3D (nucleo.py). Solo la rama "torres" es propia:
+# en 2D se empieza con Vigía, Cañón y Frío y se desbloquean las otras tres.
+ARBOLES_MEJORAS = nucleo.construir_arboles(torres=[
+    {"nombre": "Desbloqueo Tóxica", "costo": 300, "desc": "Habilita la Torre Tóxica"},
+    {"nombre": "Desbloqueo Infernal", "costo": 800, "desc": "Habilita la Torre Infernal"},
+    {"nombre": "Desbloqueo Arcana", "costo": 1500, "desc": "Habilita la Torre Arcana"},
+])
+TIPOS_TORRES = nucleo.ampliar(nucleo.TORRES_COMBATE)
+TIPOS_ENEMIGOS = nucleo.ampliar(nucleo.ENEMIGOS_BASE)
 
 CACHE_TORRES = {}
 
@@ -251,8 +89,7 @@ def get_rect(gx, gy):
     return pygame.Rect(gx * GRID_SIZE, gy * GRID_SIZE, GRID_SIZE, GRID_SIZE)
 
 
-def clamp(value, low, high):
-    return max(low, min(high, value))
+clamp = nucleo.clamp
 
 
 def draw_shadow(surf, x, y, radius):
@@ -340,39 +177,8 @@ class SoundManager:
     def __init__(self):
         self.sounds = {}
         if AUDIO_OK:
-            self._create_sounds()
-
-    def _create_wave(self, freq_start, freq_end, duration, volume=0.5, tipo="sine"):
-        sample_rate = 44100
-        n_samples = int(sample_rate * duration)
-        buf = array.array('h')
-        for i in range(n_samples):
-            t = i / n_samples
-            freq = freq_start + (freq_end - freq_start) * t
-            if tipo == "noise":
-                val = random.uniform(-1, 1) * 32767 * volume
-            else:
-                phase = 2 * math.pi * freq * (i / sample_rate)
-                if tipo == "square":
-                    val = 32767 * volume if math.sin(phase) >= 0 else -32767 * volume
-                else:
-                    val = math.sin(phase) * 32767 * volume
-            val *= (1 - t)
-            buf.append(int(clamp(val, -32767, 32767)))
-        return pygame.mixer.Sound(buffer=buf)
-
-    def _create_sounds(self):
-        self.sounds["shoot"] = self._create_wave(800, 400, 0.08, 0.22)
-        self.sounds["canon"] = self._create_wave(220, 70, 0.22, 0.38, tipo="square")
-        self.sounds["hit"] = self._create_wave(180, 120, 0.05, 0.28)
-        self.sounds["build"] = self._create_wave(320, 580, 0.18, 0.3)
-        self.sounds["click"] = self._create_wave(1000, 1000, 0.05, 0.12)
-        self.sounds["poison"] = self._create_wave(620, 820, 0.16, 0.3)
-        self.sounds["fire"] = self._create_wave(0, 0, 0.4, 0.28, tipo="noise")
-        self.sounds["magia"] = self._create_wave(1500, 2100, 0.22, 0.2)
-        self.sounds["boss_spawn"] = self._create_wave(100, 50, 1.0, 0.8)
-        self.sounds["gold"] = self._create_wave(1180, 1480, 0.1, 0.15)
-        self.sounds["buy_upgrade"] = self._create_wave(420, 780, 0.28, 0.4)
+            for nombre, args in nucleo.SONIDOS:
+                self.sounds[nombre] = pygame.mixer.Sound(buffer=nucleo.crear_onda(*args))
 
     def play(self, nombre):
         if nombre in self.sounds:
@@ -380,56 +186,8 @@ class SoundManager:
 
 SONIDOS = SoundManager()
 
-
-class PathBuilder:
-    @staticmethod
-    def connect_grid(start, end):
-        path = []
-        x, y = start
-        ex, ey = end
-        while x != ex:
-            path.append((x, y))
-            x += 1 if ex > x else -1
-        while y != ey:
-            path.append((x, y))
-            y += 1 if ey > y else -1
-        path.append((ex, ey))
-        return [node for i, node in enumerate(path) if i == 0 or node != path[i-1]]
-
-    @staticmethod
-    def generate_random_segment(start, end, keypoints_count=3):
-        sx, sy = start
-        ex, ey = end
-        keypoints = [start]
-        for i in range(keypoints_count):
-            prog = (i + 1) / (keypoints_count + 1)
-            kx = clamp(int(sx + (ex - sx) * prog + random.randint(-5, 5)), 1, GRID_W - 2)
-            ky = clamp(int(sy + (ey - sy) * prog + random.randint(-5, 5)), 1, GRID_H - 2)
-            keypoints.append((kx, ky))
-        keypoints.append(end)
-        full = []
-        for i in range(len(keypoints) - 1):
-            trecho = PathBuilder.connect_grid(keypoints[i], keypoints[i + 1])
-            full.extend(trecho[1:] if i > 0 else trecho)
-        return full
-
-    @staticmethod
-    def generate_infinite_paths(dificultad):
-        destino = (GRID_W - 2, GRID_H // 2)
-        path1 = PathBuilder.generate_random_segment((0, random.randint(GRID_H // 4, GRID_H * 3 // 4)), destino, keypoints_count=4)
-        caminos = [path1]
-        if dificultad == "facil":
-            return caminos
-        if dificultad == "medio":
-            m = random.randint(len(path1) // 2, len(path1) - 2)
-            tramo = PathBuilder.generate_random_segment((0, random.randint(1, GRID_H - 2)), path1[m], 2)
-            caminos.append(tramo + path1[m + 1 :])
-        if dificultad == "dificil":
-            idx_a, idx_b = random.sample(range(len(path1) // 4, len(path1) - 2), 2)
-            camino_a = PathBuilder.generate_random_segment((0, random.randint(1, GRID_H // 3)), path1[idx_a], 2) + path1[idx_a + 1 :]
-            camino_b = PathBuilder.generate_random_segment((0, random.randint(GRID_H * 2 // 3, GRID_H - 2)), path1[idx_b], 2) + path1[idx_b + 1 :]
-            caminos.extend([camino_a, camino_b])
-        return caminos
+# Caminos: generador común (nucleo.py) con los parámetros del mapa 2D (40x22).
+PathBuilder = nucleo.PathBuilder(GRID_W, GRID_H, desvio=5, puntos_principal=4, puntos_rama=2, margen_meta=2)
 
 
 class Particle:
@@ -808,8 +566,7 @@ class Enemy:
         self.path = random.choice(caminos)
         self.waypoint_index = 0
         self.x, self.y = to_pixel(*self.path[0])
-        multiplier = 1.0 + oleada * (0.35 if "boss" in tipo else 0.25)
-        self.max_health = int(self.data["hp"] * multiplier)
+        self.max_health = nucleo.vida_maxima(tipo, self.data, oleada)
         self.health = self.max_health
         self.speed_base = self.data["vel"]
         self.progress = 0
@@ -820,32 +577,28 @@ class Enemy:
         self.poison_timer = 0
         self.fire_timer = 0
         self.damage_tick = 0
-        if "boss" in tipo:
+        if nucleo.es_jefe(tipo):
             SONIDOS.play("boss_spawn")
 
     def update(self, mult, session):
         self.anim_frame += 1 * mult
         self.damage_tick += 1 * mult
-        if self.damage_tick >= 60:
+        if self.damage_tick >= nucleo.TICK_ESTADOS:
             self.damage_tick = 0
             if self.poison_timer > 0:
-                poison_damage = 2 * self.poison_stacks
-                if PERFIL_JUGADOR["mejoras"]["upg_veneno"] >= 1:
-                    poison_damage += 2
-                if PERFIL_JUGADOR["mejoras"]["upg_veneno"] >= 3:
-                    poison_damage += 2
+                poison_damage = nucleo.dano_veneno(self.poison_stacks, PERFIL_JUGADOR["mejoras"])
                 self.health -= poison_damage
                 session.texts.append(FloatingText(self.x, self.y - 30, str(poison_damage), (100, 255, 100)))
-                self.poison_timer -= 60
+                self.poison_timer -= nucleo.TICK_ESTADOS
                 if self.poison_timer <= 0:
                     self.poison_stacks = 0  # el veneno terminó: no acumular para siempre
             if self.fire_timer > 0:
-                self.health -= 5
-                session.texts.append(FloatingText(self.x, self.y - 30, "5", (255, 150, 0)))
-                self.fire_timer -= 60
+                self.health -= nucleo.DANO_FUEGO
+                session.texts.append(FloatingText(self.x, self.y - 30, str(nucleo.DANO_FUEGO), (255, 150, 0)))
+                self.fire_timer -= nucleo.TICK_ESTADOS
         speed = self.speed_base * mult
         if self.freeze_timer > 0:
-            speed *= 0.45
+            speed *= nucleo.FACTOR_CONGELADO
             self.freeze_timer -= 1 * mult
         if self.waypoint_index < len(self.path) - 1:
             target_x, target_y = to_pixel(*self.path[self.waypoint_index + 1])
@@ -1084,36 +837,18 @@ class Tower:
         self._apply_global_improvements()
 
     def _apply_global_improvements(self):
-        boost = 1.0 + 0.10 * PERFIL_JUGADOR["mejoras"]["dano"]
-        if PERFIL_JUGADOR["mejoras"]["dano"] == 3:
-            boost = 1.40
-        self.damage = int(self.stats["daño"] * boost)
-        self.range = self.stats["rango"]
-        self.cooldown = self.stats["cooldown"]
-        if self.tipo == "fuego":
-            if PERFIL_JUGADOR["mejoras"]["upg_fuego"] >= 1:
-                self.damage += 10
-            if PERFIL_JUGADOR["mejoras"]["upg_fuego"] >= 2:
-                self.range += 20
-            if PERFIL_JUGADOR["mejoras"]["upg_fuego"] >= 3:
-                self.damage += 20
-        elif self.tipo == "magia":
-            if PERFIL_JUGADOR["mejoras"]["upg_arcana"] >= 1:
-                self.damage += 15
-            if PERFIL_JUGADOR["mejoras"]["upg_arcana"] >= 2:
-                self.cooldown = max(5, int(self.cooldown * 0.9))
+        self.damage, self.range, self.cooldown = nucleo.stats_torre(self.tipo, self.stats, PERFIL_JUGADOR["mejoras"])
         self.range_sq = self.range * self.range
         self.rect = pygame.Rect(self.x - 15, self.y - 15, 30, 30)
         SONIDOS.play("build")
 
     def upgrade_cost(self):
-        return int(self.stats["costo"] * (0.8 * self.level))
+        return nucleo.costo_mejora(self.stats["costo"], self.level)
 
     def upgrade(self):
         self.level += 1
-        self.damage = int(self.damage * 1.25)
-        self.cooldown = max(5, int(self.cooldown * 0.95))
-        self.range = int(self.range * 1.05)
+        self.damage, self.cooldown = nucleo.mejorar_combate(self.damage, self.cooldown)
+        self.range = int(self.range * nucleo.FACTOR_RANGO_MEJORA)
         self.range_sq = self.range * self.range
         SONIDOS.play("build")
 
@@ -1129,7 +864,7 @@ class Tower:
         targets = [e for e in session.enemies if self.can_attack(e)]
         if not targets:
             return
-        target = max(targets, key=lambda enemy: enemy.progress)
+        target = nucleo.elegir_objetivo(targets)
         projectile_x = self.x
         projectile_y = self.y - (self.stats["altura"] + self.level * 1.2)
         session.projectiles.append(Projectile(projectile_x, projectile_y, target, self.damage, self.tipo))
@@ -1147,13 +882,7 @@ class Tower:
         if self.tipo == "canon":
             session.add_shake(3)
         self.timer = self.cooldown
-        sound = {
-            "canon": "canon",
-            "veneno": "poison",
-            "fuego": "fire",
-            "magia": "magia",
-        }.get(self.tipo, "shoot")
-        SONIDOS.play(sound)
+        SONIDOS.play(nucleo.sonido_disparo(self.tipo))
 
     def draw(self, surf):
         glow_colors = {
@@ -1231,7 +960,7 @@ class Projectile:
         self.damage = damage
         self.tipo = tipo
         self.active = True
-        self.speed = 16 if tipo == "magia" else 12
+        self.speed = nucleo.velocidad_proyectil(tipo)
         self.trail = []
 
     def update(self, session, mult=1):
@@ -1278,17 +1007,17 @@ class Projectile:
                                         duration=24, gravity=0.12, glow=heavy, drag=0.92))
         session.add_shake(6 if heavy else 1.8)
         if self.tipo == "hielo":
-            self.target.freeze_timer = 90
+            self.target.freeze_timer = nucleo.DURACION_CONGELACION
         elif self.tipo == "veneno":
             self.target.poison_stacks += 1
-            self.target.poison_timer = 300 + (120 if PERFIL_JUGADOR["mejoras"]["upg_veneno"] >= 2 else 0)
+            self.target.poison_timer = nucleo.duracion_veneno(PERFIL_JUGADOR["mejoras"])
         elif self.tipo == "fuego":
-            self.target.fire_timer = 180
-        if self.tipo == "magia" and PERFIL_JUGADOR["mejoras"]["upg_arcana"] >= 3:
+            self.target.fire_timer = nucleo.DURACION_FUEGO
+        if self.tipo == "magia" and nucleo.tiene_area_arcana(PERFIL_JUGADOR["mejoras"]):
             for enemy in session.enemies:
                 if enemy is not self.target:
-                    if (enemy.x - self.target.x) ** 2 + (enemy.y - self.target.y) ** 2 < 80 ** 2:
-                        splash = int(self.damage * 0.5)
+                    if (enemy.x - self.target.x) ** 2 + (enemy.y - self.target.y) ** 2 < nucleo.RADIO_AREA_ARCANA ** 2:
+                        splash = nucleo.dano_area_arcana(self.damage)
                         enemy.health -= splash
                         session.texts.append(FloatingText(enemy.x, enemy.y - 15, str(splash), (200, 50, 200)))
                         for _ in range(4):
@@ -1464,7 +1193,7 @@ class GameSession:
             PERFIL_JUGADOR["oro_global"] += self.gold_earned
             guardar_perfil()
             return
-        self.enemies_remaining = 1 if self.wave % 5 == 0 else 5 + self.wave * 2
+        self.enemies_remaining = nucleo.enemigos_en_oleada(self.wave)
 
     def update(self):
         if self.state != "JUGANDO" or self.paused:
@@ -1479,7 +1208,7 @@ class GameSession:
                     enemy_type = self._choose_enemy_type()
                     enemy = Enemy(enemy_type, self.wave, self.paths)
                     self.enemies.append(enemy)
-                    if "boss" in enemy_type:
+                    if nucleo.es_jefe(enemy_type):
                         self.boss_target = enemy
                     self.enemies_remaining -= 1
             elif not self.enemies:
@@ -1500,7 +1229,7 @@ class GameSession:
                     self.enemies.remove(enemy)
                     if enemy is self.boss_target:
                         self.boss_target = None
-                    self.lives -= 5 if "boss" in enemy.tipo else 1
+                    self.lives -= nucleo.vidas_que_quita(enemy.tipo, enemy.data)
                     if self.lives <= 0:
                         self.lives = 0
                         self.state = "DERROTA"
@@ -1521,7 +1250,7 @@ class GameSession:
             self.shake = 0.0
 
     def _choose_enemy_type(self):
-        if self.wave % 5 == 0:
+        if nucleo.es_oleada_jefe(self.wave):
             return "boss"
         if self.wave < 3:
             return "goblin"
@@ -1534,12 +1263,8 @@ class GameSession:
             return "orco"
         return "golem"
 
-    def _gold_multiplier(self):
-        level = PERFIL_JUGADOR["mejoras"]["oro"]
-        return 1.0 + (0.2 * level if level < 3 else 0.7)
-
     def _handle_enemy_killed(self, enemy):
-        reward = int(enemy.data["reward"] * self._gold_multiplier())
+        reward = nucleo.recompensa(enemy.data, PERFIL_JUGADOR["mejoras"])
         self.money += reward
         self.gold_earned += reward
         SONIDOS.play("gold")
@@ -2006,35 +1731,7 @@ class MenuPrincipal:
         return None
 
 
-def create_predefined_paths():
-    def connect(a, b):
-        return PathBuilder.connect_grid(a, b)
-    kp_bosque = [(0, 5), (8, 5), (8, 15), (20, 15), (20, 8), (30, 8), (30, 12), (GRID_W - 1, 12)]
-    bosque = []
-    for i in range(len(kp_bosque) - 1):
-        tramo = connect(kp_bosque[i], kp_bosque[i + 1])
-        bosque.extend(tramo[:-1])
-    bosque.append(kp_bosque[-1])
-    final_pt = (GRID_W - 2, GRID_H // 2)
-    mid_pt = (GRID_W // 2 + 5, GRID_H // 2)
-    ruta1 = []
-    for p1, p2 in zip([(0, 4), (10, 4), (15, 8), mid_pt], [(10, 4), (15, 8), mid_pt, final_pt]):
-        tramo = connect(p1, p2)
-        ruta1.extend(tramo[:-1])
-    ruta1.append(final_pt)
-    ruta2 = []
-    for p1, p2 in zip([(0, GRID_H // 2), (10, GRID_H // 2), mid_pt], [(10, GRID_H // 2), mid_pt, final_pt]):
-        tramo = connect(p1, p2)
-        ruta2.extend(tramo[:-1])
-    ruta2.append(final_pt)
-    ruta3 = []
-    for p1, p2 in zip([(0, GRID_H - 5), (10, GRID_H - 5), (15, GRID_H - 8), mid_pt], [(10, GRID_H - 5), (15, GRID_H - 8), mid_pt, final_pt]):
-        tramo = connect(p1, p2)
-        ruta3.extend(tramo[:-1])
-    ruta3.append(final_pt)
-    return bosque, ruta1, ruta2, ruta3
-
-CAMINO_BOSQUE, RUTA_1, RUTA_2, RUTA_3 = create_predefined_paths()
+CAMINO_BOSQUE, RUTA_1, RUTA_2, RUTA_3 = nucleo.create_predefined_paths()
 
 
 def main():
