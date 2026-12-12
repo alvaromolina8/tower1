@@ -8,15 +8,9 @@ __pycache__/
 venv/
 env/
 
-# --- PyInstaller (se regeneran al compilar; juego.spec SÍ se sube) ---
+# --- PyInstaller (se regeneran al compilar; juego3d.spec SÍ se sube) ---
 build/
 dist/
-
-# --- Buildozer / Android ---
-.buildozer/
-bin/
-*.apk
-*.aab
 
 # --- Ejecutables generados ---
 *.exe
