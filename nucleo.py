@@ -216,8 +216,8 @@ def es_oleada_jefe(oleada):
     return oleada % 5 == 0
 
 
-def enemigos_en_oleada(oleada):
-    return 1 if es_oleada_jefe(oleada) else 5 + oleada * 2
+def enemigos_en_oleada(oleada, factor=1.0):
+    return 1 if es_oleada_jefe(oleada) else round((5 + oleada * 2) * factor)
 
 
 # --- SONIDOS SINTETIZADOS ---
@@ -335,15 +335,14 @@ def _unir(puntos_clave):
 
 def create_predefined_paths(escala=1):
     """Rutas de campaña (diseñadas para 40x22 celdas), multiplicadas por `escala`.
-    Devuelve (bosque, ruta1, ruta2, ruta3): el bosque para los niveles 1-4 y las
-    tres rutas del desierto (nivel 5), que se juntan antes del castillo."""
+    Devuelve las tres rutas del desierto (nivel 5), que se juntan antes del castillo.
+    Los mapas de los niveles 1-4 están en niveles.py."""
     def esc(p):
         return (p[0] * escala, p[1] * escala)
 
-    bosque = _unir([esc(p) for p in [(0, 5), (8, 5), (8, 15), (20, 15), (20, 8), (30, 8), (30, 12), (39, 12)]])
     mid_pt = (25, 11)
     final_pt = (38, 11)
     ruta1 = _unir([esc(p) for p in [(0, 4), (10, 4), (15, 8), mid_pt, final_pt]])
     ruta2 = _unir([esc(p) for p in [(0, 11), (10, 11), mid_pt, final_pt]])
     ruta3 = _unir([esc(p) for p in [(0, 17), (10, 17), (15, 14), mid_pt, final_pt]])
-    return bosque, ruta1, ruta2, ruta3
+    return ruta1, ruta2, ruta3

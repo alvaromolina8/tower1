@@ -25,6 +25,7 @@ from ursina.models.procedural.cylinder import Cylinder
 from ursina.shaders import lit_with_shadows_shader
 
 import guardado
+import niveles
 import nucleo
 
 # Shader iluminado para el mundo 3D. Las sombras dinámicas están DESACTIVADAS
@@ -175,8 +176,8 @@ SONIDOS = SoundManager()
 # --- CAMINOS ---
 # Generador común (nucleo.py) con los parámetros del mapa 3D (x3: 120x66).
 PathBuilder = nucleo.PathBuilder(GRID_W, GRID_H, desvio=15, puntos_principal=5, puntos_rama=3, margen_meta=4)
-# Rutas de campaña del original (40x22) escaladas x3.
-CAMINO_BOSQUE, RUTA_1, RUTA_2, RUTA_3 = nucleo.create_predefined_paths(escala=3)
+# Rutas del desierto del original (40x22) escaladas x3.
+RUTA_1, RUTA_2, RUTA_3 = nucleo.create_predefined_paths(escala=3)
 
 
 def cell_pos(gx, gy, y=0.0):
@@ -843,8 +844,10 @@ class GameSession(Entity):
         self.es_desierto = self.modo == "campana" and self.nivel == 5
         if self.modo == "infinito":
             self.paths = PathBuilder.generate_infinite_paths(self.dificultad)
+        elif self.es_desierto:
+            self.paths = [RUTA_1, RUTA_2, RUTA_3]
         else:
-            self.paths = [CAMINO_BOSQUE] if not self.es_desierto else [RUTA_1, RUTA_2, RUTA_3]
+            self.paths = niveles.construir_caminos(self.nivel, escala=3)
         self.path_cells = {cell for path in self.paths for cell in path}
         # Celdas ocupadas por los castillos (plataforma de ~5.6x5.6 alrededor de cada meta)
         self.castle_cells = {(mx + ox, my + oy) for (mx, my) in {p[-1] for p in self.paths}
@@ -852,6 +855,8 @@ class GameSession(Entity):
 
         if self.es_desierto:
             suelo_col, suelo_col2, camino_col = C(237, 201, 175), C(210, 180, 140), C(180, 150, 120)
+        elif self.modo == "campana" and self.nivel in niveles.NIVELES:
+            suelo_col, suelo_col2, camino_col = (C(*rgb) for rgb in niveles.NIVELES[self.nivel]["paleta"])
         else:
             suelo_col, suelo_col2, camino_col = C(58, 163, 68), C(45, 135, 55), C(194, 178, 128)
 
@@ -1064,7 +1069,7 @@ class GameSession(Entity):
 
     # -- estado --
     def _reset_state(self):
-        self.money = 450
+        self.money = self._datos_nivel("oro_inicial", 450)
         self.mana = 30
         self.cap_oro = 2000
         self.cap_mana = 100
@@ -1122,17 +1127,21 @@ class GameSession(Entity):
             self._cobrar_oro()
             self.ui.show_end()
             return
-        self.enemies_remaining = nucleo.enemigos_en_oleada(self.wave)
+        self.enemies_remaining = nucleo.enemigos_en_oleada(self.wave, self._datos_nivel("enemigos_x", 1.0))
         if hasattr(self, "ui"):
             texto = f"OLEADA {self.wave}" + ("  ·  ¡JEFE!" if nucleo.es_oleada_jefe(self.wave) else "")
             # Las oleadas múltiplo de 5 son solo de jefe: el enemigo nuevo aparece en la siguiente
-            if (self.wave - 1) in DEBUTS:
-                texto += f"  ·  ¡Nuevo enemigo: {DEBUTS[self.wave - 1]}!"
+            debut = self.wave - 1 + self._datos_nivel("adelanto", 0)
+            if debut in DEBUTS:
+                texto += f"  ·  ¡Nuevo enemigo: {DEBUTS[debut]}!"
             self.ui.announce(texto)
 
+    def _datos_nivel(self, clave, defecto):
+        return niveles.dato(self.modo, self.nivel, clave, defecto)
+
     def _choose_enemy_type(self):
-        w = self.wave
-        if nucleo.es_oleada_jefe(w):
+        w = self.wave + self._datos_nivel("adelanto", 0)
+        if nucleo.es_oleada_jefe(self.wave):
             return "boss"
         if w < 3:
             return "goblin"
@@ -1703,7 +1712,7 @@ class MenuPrincipal:
         for i in range(5):
             nivel = i + 1
             unlocked = nivel <= PERFIL_JUGADOR["niveles_desbloqueados"]
-            nombre = f"Nivel {nivel}: {'Bosque Antiguo' if i < 4 else 'DESIERTO (Final)'}"
+            nombre = f"Nivel {nivel}: {niveles.nombre_nivel(nivel)}"
             self._boton(pag, nombre if unlocked else "BLOQUEADO", 0.16 - i * 0.09,
                         (lambda n=nivel: iniciar_partida("campana", nivel=n)), unlocked)
         self._boton(pag, "VOLVER", -0.36, lambda: self.mostrar("principal"))
@@ -1745,7 +1754,7 @@ def iniciar_partida(modo, nivel=1, dificultad="facil"):
     limpiar()
     max_waves = None
     if modo == "campana":
-        max_waves = 10 if nivel == 1 else 20
+        max_waves = niveles.oleadas_nivel(nivel)
     ESTADO["sesion"] = GameSession(modo, max_waves=max_waves, nivel=nivel, dificultad_infinita=dificultad)
 
 

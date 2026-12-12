@@ -5,6 +5,7 @@ import sys
 import os
 
 import guardado
+import niveles
 import nucleo
 
 # --- CONFIGURACIÓN ---
@@ -1063,11 +1064,14 @@ class GameSession:
             self.bg_color = COLORS["grass_light"]
             self.grid_color = COLORS["grass_dark"]
             self.path_color = COLORS["path_bosque"]
+        elif self.es_desierto:
+            self.paths = [RUTA_1, RUTA_2, RUTA_3]
+            self.bg_color = COLORS["desert_light"]
+            self.grid_color = COLORS["desert_dark"]
+            self.path_color = COLORS["sand_path"]
         else:
-            self.paths = [CAMINO_BOSQUE] if not self.es_desierto else [RUTA_1, RUTA_2, RUTA_3]
-            self.bg_color = COLORS["desert_light"] if self.es_desierto else COLORS["grass_light"]
-            self.grid_color = COLORS["desert_dark"] if self.es_desierto else COLORS["grass_dark"]
-            self.path_color = COLORS["sand_path"] if self.es_desierto else COLORS["path_bosque"]
+            self.paths = niveles.construir_caminos(self.nivel)
+            self.bg_color, self.grid_color, self.path_color = niveles.NIVELES[self.nivel]["paleta"]
         self.path_cells = {cell for path in self.paths for cell in path}
         self.path_pixels = [[to_pixel(*cell) for cell in path] for path in self.paths]
         self.decorations = []
@@ -1079,7 +1083,7 @@ class GameSession:
                 self.decorations.append(to_pixel(dx, dy))
 
     def _reset_state(self):
-        self.money = 450
+        self.money = self._datos_nivel("oro_inicial", 450)
         self.lives = 20
         self.wave = 1
         self.gold_earned = 0
@@ -1193,7 +1197,10 @@ class GameSession:
             PERFIL_JUGADOR["oro_global"] += self.gold_earned
             guardar_perfil()
             return
-        self.enemies_remaining = nucleo.enemigos_en_oleada(self.wave)
+        self.enemies_remaining = nucleo.enemigos_en_oleada(self.wave, self._datos_nivel("enemigos_x", 1.0))
+
+    def _datos_nivel(self, clave, defecto):
+        return niveles.dato(self.modo, self.nivel, clave, defecto)
 
     def update(self):
         if self.state != "JUGANDO" or self.paused:
@@ -1252,10 +1259,11 @@ class GameSession:
     def _choose_enemy_type(self):
         if nucleo.es_oleada_jefe(self.wave):
             return "boss"
-        if self.wave < 3:
+        w = self.wave + self._datos_nivel("adelanto", 0)
+        if w < 3:
             return "goblin"
         probability = random.random()
-        if self.wave < 6:
+        if w < 6:
             return "goblin" if probability < 0.7 else "orco"
         if probability < 0.4:
             return "goblin"
@@ -1634,7 +1642,7 @@ class MenuPrincipal:
         self.campaign_mode = False
         self.difficulty_mode = False
         self.level_buttons = [
-            {"rect": pygame.Rect(ANCHO_LOGICO // 2 - 200, 280 + i * 60, 400, 50), "id": i + 1, "text": f"Nivel {i + 1}: {'Bosque Antiguo' if i < 4 else 'DESIERTO (Final)'}"}
+            {"rect": pygame.Rect(ANCHO_LOGICO // 2 - 200, 280 + i * 60, 400, 50), "id": i + 1, "text": f"Nivel {i + 1}: {niveles.nombre_nivel(i + 1)}"}
             for i in range(5)
         ]
         self.btn_diff_easy = pygame.Rect(ANCHO_LOGICO // 2 - 150, 250, 300, 60)
@@ -1731,7 +1739,7 @@ class MenuPrincipal:
         return None
 
 
-CAMINO_BOSQUE, RUTA_1, RUTA_2, RUTA_3 = nucleo.create_predefined_paths()
+RUTA_1, RUTA_2, RUTA_3 = nucleo.create_predefined_paths()
 
 
 def main():
@@ -1775,7 +1783,7 @@ def main():
                         menu.difficulty_mode = False
                     elif resultado and resultado.startswith("lvl_"):
                         nivel = int(resultado.split("_")[1])
-                        partida = GameSession("campana", max_waves=10 if nivel == 1 else 20, nivel=nivel)
+                        partida = GameSession("campana", max_waves=niveles.oleadas_nivel(nivel), nivel=nivel)
                         estado = "JUEGO"
                 elif estado == "MEJORAS":
                     if skills.click(mx, my) == "volver":
