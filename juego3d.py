@@ -26,6 +26,7 @@ from ursina.models.procedural.cylinder import Cylinder
 from ursina.shaders import lit_with_shadows_shader
 
 import guardado
+import niveles
 
 # Shader iluminado para el mundo 3D. Las sombras dinámicas están DESACTIVADAS
 # (renderizar el mapa de sombras de un mapa tan grande era el mayor coste de GPU).
@@ -293,19 +294,12 @@ class PathBuilder:
 
 
 def create_predefined_paths():
-    """Rutas de campaña del original (40x22) escaladas x3."""
+    """Rutas del desierto (nivel 5) del original (40x22) escaladas x3."""
     def esc(p):
         return (p[0] * 3, p[1] * 3)
 
     def connect(a, b):
         return PathBuilder.connect_grid(a, b)
-
-    kp_bosque = [esc(p) for p in [(0, 5), (8, 5), (8, 15), (20, 15), (20, 8), (30, 8), (30, 12), (39, 12)]]
-    bosque = []
-    for i in range(len(kp_bosque) - 1):
-        tramo = connect(kp_bosque[i], kp_bosque[i + 1])
-        bosque.extend(tramo[:-1])
-    bosque.append(kp_bosque[-1])
 
     final_pt = esc((38, 11))
     mid_pt = esc((25, 11))
@@ -319,10 +313,10 @@ def create_predefined_paths():
             tramo = connect(p1, p2)
             ruta.extend(tramo[:-1])
         ruta.append(final_pt)
-    return bosque, ruta1, ruta2, ruta3
+    return ruta1, ruta2, ruta3
 
 
-CAMINO_BOSQUE, RUTA_1, RUTA_2, RUTA_3 = create_predefined_paths()
+RUTA_1, RUTA_2, RUTA_3 = create_predefined_paths()
 
 
 def cell_pos(gx, gy, y=0.0):
@@ -1011,8 +1005,10 @@ class GameSession(Entity):
         self.es_desierto = self.modo == "campana" and self.nivel == 5
         if self.modo == "infinito":
             self.paths = PathBuilder.generate_infinite_paths(self.dificultad)
+        elif self.es_desierto:
+            self.paths = [RUTA_1, RUTA_2, RUTA_3]
         else:
-            self.paths = [CAMINO_BOSQUE] if not self.es_desierto else [RUTA_1, RUTA_2, RUTA_3]
+            self.paths = niveles.construir_caminos(self.nivel, PathBuilder.connect_grid, escala=3)
         self.path_cells = {cell for path in self.paths for cell in path}
         # Celdas ocupadas por los castillos (plataforma de ~5.6x5.6 alrededor de cada meta)
         self.castle_cells = {(mx + ox, my + oy) for (mx, my) in {p[-1] for p in self.paths}
@@ -1020,6 +1016,8 @@ class GameSession(Entity):
 
         if self.es_desierto:
             suelo_col, suelo_col2, camino_col = C(237, 201, 175), C(210, 180, 140), C(180, 150, 120)
+        elif self.modo == "campana" and self.nivel in niveles.NIVELES:
+            suelo_col, suelo_col2, camino_col = (C(*rgb) for rgb in niveles.NIVELES[self.nivel]["paleta"])
         else:
             suelo_col, suelo_col2, camino_col = C(58, 163, 68), C(45, 135, 55), C(194, 178, 128)
 
@@ -1232,7 +1230,7 @@ class GameSession(Entity):
 
     # -- estado --
     def _reset_state(self):
-        self.money = 450
+        self.money = self._datos_nivel("oro_inicial", 450)
         self.mana = 30
         self.cap_oro = 2000
         self.cap_mana = 100
@@ -1290,17 +1288,23 @@ class GameSession(Entity):
             self._cobrar_oro()
             self.ui.show_end()
             return
-        self.enemies_remaining = 1 if self.wave % 5 == 0 else 5 + self.wave * 2
+        self.enemies_remaining = 1 if self.wave % 5 == 0 else round((5 + self.wave * 2) * self._datos_nivel("enemigos_x", 1.0))
         if hasattr(self, "ui"):
             texto = f"OLEADA {self.wave}" + ("  ·  ¡JEFE!" if self.wave % 5 == 0 else "")
             # Las oleadas múltiplo de 5 son solo de jefe: el enemigo nuevo aparece en la siguiente
-            if (self.wave - 1) in DEBUTS:
-                texto += f"  ·  ¡Nuevo enemigo: {DEBUTS[self.wave - 1]}!"
+            debut = self.wave - 1 + self._datos_nivel("adelanto", 0)
+            if debut in DEBUTS:
+                texto += f"  ·  ¡Nuevo enemigo: {DEBUTS[debut]}!"
             self.ui.announce(texto)
 
+    def _datos_nivel(self, clave, defecto):
+        if self.modo == "campana" and self.nivel in niveles.NIVELES:
+            return niveles.NIVELES[self.nivel][clave]
+        return defecto
+
     def _choose_enemy_type(self):
-        w = self.wave
-        if w % 5 == 0:
+        w = self.wave + self._datos_nivel("adelanto", 0)
+        if self.wave % 5 == 0:
             return "boss"
         if w < 3:
             return "goblin"
@@ -1875,7 +1879,7 @@ class MenuPrincipal:
         for i in range(5):
             nivel = i + 1
             unlocked = nivel <= PERFIL_JUGADOR["niveles_desbloqueados"]
-            nombre = f"Nivel {nivel}: {'Bosque Antiguo' if i < 4 else 'DESIERTO (Final)'}"
+            nombre = f"Nivel {nivel}: {niveles.nombre_nivel(nivel)}"
             self._boton(pag, nombre if unlocked else "BLOQUEADO", 0.16 - i * 0.09,
                         (lambda n=nivel: iniciar_partida("campana", nivel=n)), unlocked)
         self._boton(pag, "VOLVER", -0.36, lambda: self.mostrar("principal"))
@@ -1917,7 +1921,7 @@ def iniciar_partida(modo, nivel=1, dificultad="facil"):
     limpiar()
     max_waves = None
     if modo == "campana":
-        max_waves = 10 if nivel == 1 else 20
+        max_waves = niveles.oleadas_nivel(nivel)
     ESTADO["sesion"] = GameSession(modo, max_waves=max_waves, nivel=nivel, dificultad_infinita=dificultad)
 
 

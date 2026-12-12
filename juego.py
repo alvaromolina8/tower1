@@ -6,6 +6,7 @@ import array
 import os
 
 import guardado
+import niveles
 
 # --- CONFIGURACIÓN ---
 pygame.init()
@@ -1334,11 +1335,14 @@ class GameSession:
             self.bg_color = COLORS["grass_light"]
             self.grid_color = COLORS["grass_dark"]
             self.path_color = COLORS["path_bosque"]
+        elif self.es_desierto:
+            self.paths = [RUTA_1, RUTA_2, RUTA_3]
+            self.bg_color = COLORS["desert_light"]
+            self.grid_color = COLORS["desert_dark"]
+            self.path_color = COLORS["sand_path"]
         else:
-            self.paths = [CAMINO_BOSQUE] if not self.es_desierto else [RUTA_1, RUTA_2, RUTA_3]
-            self.bg_color = COLORS["desert_light"] if self.es_desierto else COLORS["grass_light"]
-            self.grid_color = COLORS["desert_dark"] if self.es_desierto else COLORS["grass_dark"]
-            self.path_color = COLORS["sand_path"] if self.es_desierto else COLORS["path_bosque"]
+            self.paths = niveles.construir_caminos(self.nivel, PathBuilder.connect_grid)
+            self.bg_color, self.grid_color, self.path_color = niveles.NIVELES[self.nivel]["paleta"]
         self.path_cells = {cell for path in self.paths for cell in path}
         self.path_pixels = [[to_pixel(*cell) for cell in path] for path in self.paths]
         self.decorations = []
@@ -1350,7 +1354,8 @@ class GameSession:
                 self.decorations.append(to_pixel(dx, dy))
 
     def _reset_state(self):
-        self.money = 450
+        datos = niveles.NIVELES.get(self.nivel) if self.modo == "campana" else None
+        self.money = datos["oro_inicial"] if datos else 450
         self.lives = 20
         self.wave = 1
         self.gold_earned = 0
@@ -1464,7 +1469,12 @@ class GameSession:
             PERFIL_JUGADOR["oro_global"] += self.gold_earned
             guardar_perfil()
             return
-        self.enemies_remaining = 1 if self.wave % 5 == 0 else 5 + self.wave * 2
+        self.enemies_remaining = 1 if self.wave % 5 == 0 else round((5 + self.wave * 2) * self._datos_nivel("enemigos_x", 1.0))
+
+    def _datos_nivel(self, clave, defecto):
+        if self.modo == "campana" and self.nivel in niveles.NIVELES:
+            return niveles.NIVELES[self.nivel][clave]
+        return defecto
 
     def update(self):
         if self.state != "JUGANDO" or self.paused:
@@ -1523,10 +1533,11 @@ class GameSession:
     def _choose_enemy_type(self):
         if self.wave % 5 == 0:
             return "boss"
-        if self.wave < 3:
+        w = self.wave + self._datos_nivel("adelanto", 0)
+        if w < 3:
             return "goblin"
         probability = random.random()
-        if self.wave < 6:
+        if w < 6:
             return "goblin" if probability < 0.7 else "orco"
         if probability < 0.4:
             return "goblin"
@@ -1909,7 +1920,7 @@ class MenuPrincipal:
         self.campaign_mode = False
         self.difficulty_mode = False
         self.level_buttons = [
-            {"rect": pygame.Rect(ANCHO_LOGICO // 2 - 200, 280 + i * 60, 400, 50), "id": i + 1, "text": f"Nivel {i + 1}: {'Bosque Antiguo' if i < 4 else 'DESIERTO (Final)'}"}
+            {"rect": pygame.Rect(ANCHO_LOGICO // 2 - 200, 280 + i * 60, 400, 50), "id": i + 1, "text": f"Nivel {i + 1}: {niveles.nombre_nivel(i + 1)}"}
             for i in range(5)
         ]
         self.btn_diff_easy = pygame.Rect(ANCHO_LOGICO // 2 - 150, 250, 300, 60)
@@ -2009,12 +2020,6 @@ class MenuPrincipal:
 def create_predefined_paths():
     def connect(a, b):
         return PathBuilder.connect_grid(a, b)
-    kp_bosque = [(0, 5), (8, 5), (8, 15), (20, 15), (20, 8), (30, 8), (30, 12), (GRID_W - 1, 12)]
-    bosque = []
-    for i in range(len(kp_bosque) - 1):
-        tramo = connect(kp_bosque[i], kp_bosque[i + 1])
-        bosque.extend(tramo[:-1])
-    bosque.append(kp_bosque[-1])
     final_pt = (GRID_W - 2, GRID_H // 2)
     mid_pt = (GRID_W // 2 + 5, GRID_H // 2)
     ruta1 = []
@@ -2032,9 +2037,9 @@ def create_predefined_paths():
         tramo = connect(p1, p2)
         ruta3.extend(tramo[:-1])
     ruta3.append(final_pt)
-    return bosque, ruta1, ruta2, ruta3
+    return ruta1, ruta2, ruta3
 
-CAMINO_BOSQUE, RUTA_1, RUTA_2, RUTA_3 = create_predefined_paths()
+RUTA_1, RUTA_2, RUTA_3 = create_predefined_paths()
 
 
 def main():
@@ -2078,7 +2083,7 @@ def main():
                         menu.difficulty_mode = False
                     elif resultado and resultado.startswith("lvl_"):
                         nivel = int(resultado.split("_")[1])
-                        partida = GameSession("campana", max_waves=10 if nivel == 1 else 20, nivel=nivel)
+                        partida = GameSession("campana", max_waves=niveles.oleadas_nivel(nivel), nivel=nivel)
                         estado = "JUEGO"
                 elif estado == "MEJORAS":
                     if skills.click(mx, my) == "volver":
