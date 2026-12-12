@@ -193,45 +193,4 @@ namespace RogueTower
             Sonidos.Play("buy_upgrade");
         }
     }
-
-    /// <summary>Sol, luz ambiente, niebla y cielo según el bioma (valores de visual3d.py).</summary>
-    public static class Ambiente
-    {
-        static Light sol;
-
-        public static void Aplicar(bool desierto, Camera cam)
-        {
-            if (sol == null)
-            {
-                foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
-                    if (l.type == LightType.Directional) { sol = l; break; }
-                if (sol == null) sol = new GameObject("Sol").AddComponent<Light>();
-                Object.DontDestroyOnLoad(sol.gameObject);
-                sol.type = LightType.Directional;
-                sol.shadows = LightShadows.Soft;
-                sol.shadowStrength = 0.55f;
-            }
-            // sol_dir de visual3d.py apunta HACIA el sol: la luz viaja en sentido contrario
-            sol.transform.rotation = Quaternion.LookRotation(-new Vector3(-0.45f, 0.8f, -0.4f).normalized);
-            sol.color = desierto ? new Color(1f, 0.89f, 0.72f) : new Color(1f, 0.93f, 0.81f);
-            sol.intensity = 1.25f;
-            RenderSettings.sun = sol;
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = desierto ? new Color(0.62f, 0.62f, 0.68f) : new Color(0.55f, 0.63f, 0.77f);
-            RenderSettings.ambientEquatorColor = desierto ? new Color(0.55f, 0.48f, 0.4f) : new Color(0.45f, 0.48f, 0.5f);
-            RenderSettings.ambientGroundColor = desierto ? new Color(0.3f, 0.24f, 0.17f) : new Color(0.22f, 0.19f, 0.16f);
-            var niebla = desierto ? new Color(0.90f, 0.83f, 0.70f) : new Color(0.62f, 0.76f, 0.92f);
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = niebla;
-            RenderSettings.fogStartDistance = 55f;
-            RenderSettings.fogEndDistance = 190f;
-            if (cam != null)
-            {
-                cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = desierto ? new Color(232 / 255f, 212 / 255f, 178 / 255f) : new Color(158 / 255f, 194 / 255f, 235 / 255f);
-            }
-            QualitySettings.shadowDistance = 120f;
-        }
-    }
 }
