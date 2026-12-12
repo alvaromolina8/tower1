@@ -8,7 +8,7 @@ package.domain = org.roguetowr
 source.dir = .
 source.include_exts = py,png
 source.exclude_dirs = .venv,venv,build,dist,bin,__pycache__,.buildozer,.git
-source.exclude_patterns = juego3d.py,juego_backup.py,compilar.py,smoke_*.png
+source.exclude_patterns = juego3d.py,compilar.py,smoke_*.png
 
 version = 1.0
 
