@@ -125,6 +125,8 @@ namespace RogueTower
         // ---------- Castillo y portal ----------
         void ConstruirCastillo(Vector3 p)
         {
+            // Modelo de Blender/KayKit (Scripts/Torres/ModeloArte.cs); si no está, el castillo por código de abajo
+            if (CastilloArte.Construir(raiz, p)) return;
             Color32 piedra = Datos.C(118, 116, 126), piedraC = Datos.C(150, 148, 160), techo = Datos.C(178, 48, 44), madera = Datos.C(101, 67, 33);
             var e = new Ensamblador();
             e.Push(p);

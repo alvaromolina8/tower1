@@ -94,3 +94,17 @@ Mejoras que no cambian la jugabilidad:
 - Con URP hay cielo procedural, agua transparente animada con espuma en la orilla, bloom, ajuste de color,
   viñeta y oclusión ambiental (SSAO). Si algo de eso no aparece, usa el menú
   **Rogue Tower > Configurar entorno (cielo, agua, SSAO)**.
+
+## Torres y castillo
+
+Las 10 torres y el castillo usan modelos del pack **KayKit Medieval Hexagon** (CC0, el mismo estilo que el
+escenario) combinados con piezas propias: cañón con cureña, arquero, cristales de hielo, caldero de veneno,
+brasero con llamas y orbes de maná. Están en `Art/Torres/Resources/ArteTorres/` (un `.bytes` por modelo y
+`paleta.png`); los genera `unity/Blender/arte_torres.py` con Blender (ver `Art/Torres/CREDITOS.md`).
+
+- La parte de arriba de las torres de combate gira hacia el enemigo; el cañón retrocede y echa chispas al disparar.
+- Banderas que ondean, llamas que parpadean, cristales y orbes que giran y flotan, burbujas en el caldero.
+- Al mejorar, a nivel 2 y 3 aparecen adornos nuevos (escudos, banderas, barriles, cristales, aros dorados).
+- El castillo tiene muralla hexagonal con torres y la puerta con antorchas mirando al oeste.
+
+Si faltan esos archivos, el juego vuelve a los modelos generados por código de antes.

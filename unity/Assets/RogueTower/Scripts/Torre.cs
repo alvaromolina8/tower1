@@ -21,6 +21,10 @@ namespace RogueTower
         Transform modelo, cabeza, canon, pips;
         GameObject aro;
         readonly List<Action<float>> anims = new List<Action<float>>();
+        // Modelo de Blender/KayKit (null = modelo por código)
+        InstanciaArte arte;
+        Transform bocaArte;
+        float disparo, tAnterior = -1;
 
         public Vector3 Pos => tr.position;
 
@@ -121,7 +125,9 @@ namespace RogueTower
             if (cabeza != null && tipo != "hielo")
                 cabeza.rotation = Quaternion.Euler(0, Mathf.Atan2(target.Pos.x - Pos.x, target.Pos.z - Pos.z) * Mathf.Rad2Deg, 0);
             if (tipo == "canon") retroceso = 1f;
-            var origen = Pos + new Vector3(0, boca * modelo.localScale.y, 0);
+            disparo = 1f;
+            var origen = bocaArte != null ? bocaArte.position : Pos + new Vector3(0, boca * modelo.localScale.y, 0);
+            if (arte != null && tipo == "canon") s.efectos.AddBurst(origen, Datos.C(255, 200, 120), 5);
             s.proyectiles.Add(new Proyectil(s, origen, target, damage, tipo));
             timer = cooldown;
             Sonidos.Play(Datos.SonidoDisparo(tipo));
@@ -130,6 +136,9 @@ namespace RogueTower
         /// <summary>Animaciones decorativas (cada frame, no afectan a la lógica).</summary>
         public void Animar(float t)
         {
+            float dt = tAnterior < 0 ? 0 : Mathf.Clamp(t - tAnterior, 0, 0.1f);
+            tAnterior = t;
+            disparo = Mathf.Max(0, disparo - dt * 4f);
             t += gx * 0.37f;
             foreach (var a in anims) a(t);
         }
@@ -147,6 +156,7 @@ namespace RogueTower
         void ConstruirModelo()
         {
             modelo = Piezas.Nueva(tr, "Modelo").transform;
+            if (!ConstruirArte())
             switch (tipo)
             {
                 case "arquera": TorreArquera(modelo); break;
@@ -168,6 +178,50 @@ namespace RogueTower
             P(aro.transform, Mallas.Disco, Vector3.zero, Vector3.one, Datos.C(255, 235, 130, 45), true);
             P(aro.transform, Mallas.Aro, V(0, 0.01f, 0), Vector3.one, Datos.C(255, 235, 130, 170), true);
             aro.SetActive(false);
+        }
+
+        /// <summary>Modelo de Blender/KayKit (Resources/ArteTorres). false si no está: se usa el de código.</summary>
+        bool ConstruirArte()
+        {
+            var m = ModeloArte.Cargar(tipo);
+            if (m == null) return false;
+            arte = m.Instanciar(modelo);
+            arte.MostrarNivel(level);
+            h = arte.alto;
+            cabeza = arte.Uno("Cabeza");
+            canon = arte.Uno("Canon");
+            bocaArte = arte.Uno("Boca");
+            boca = bocaArte != null ? bocaArte.position.y - tr.position.y : h * 0.8f;
+            var animar = arte.Animaciones(tipo == "magia" ? 120f : 30f);
+            anims.Add(t => animar(t, disparo));
+            if (canon != null && bocaArte != null)
+            {
+                // Retroceso a lo largo del cañón (de la boca hacia atrás)
+                var c = canon;
+                var p0 = c.localPosition;
+                var dir = (c.parent.InverseTransformPoint(bocaArte.position) - p0).normalized;
+                anims.Add(t =>
+                {
+                    float r = retroceso * retroceso;
+                    c.localPosition = p0 - dir * 0.12f * r;
+                });
+            }
+            if (cabeza != null && tipo == "arquera")
+            {
+                var c = cabeza;
+                var p0 = c.localPosition;
+                anims.Add(t => c.localPosition = p0 + new Vector3(0, Mathf.Sin(t * 2f) * 0.005f, 0));
+            }
+            anims.Add(t => { if (retroceso > 0) retroceso = Mathf.Max(0, retroceso - 0.06f); });
+            if (tipo == "fuego" || tipo == "magia" || tipo == "hielo")
+            {
+                var luz = Piezas.Nueva(modelo, new Vector3(0, boca, 0)).AddComponent<Light>();
+                luz.type = LightType.Point;
+                luz.color = tipo == "fuego" ? new Color(1f, 0.5f, 0.15f) : tipo == "magia" ? new Color(0.8f, 0.45f, 1f) : new Color(0.5f, 0.85f, 1f);
+                luz.range = 3f;
+                luz.intensity = tipo == "hielo" ? 0.8f : 1.4f;
+            }
+            return true;
         }
 
         void Plinto(Transform m, Color32 piedra, float r = 0.42f)
@@ -470,6 +524,7 @@ namespace RogueTower
             float esc = 1 + (level - 1) * 0.045f;
             modelo.localScale = Vector3.one * esc;
             pips.localPosition = V(0, h * esc + 0.22f, 0);
+            if (arte != null) { arte.MostrarNivel(level); return; }
             if (level == 2)
             {
                 for (int k = 0; k < 8; k++)
