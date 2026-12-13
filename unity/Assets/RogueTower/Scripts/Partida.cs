@@ -139,9 +139,12 @@ namespace RogueTower
             money += reward;
             goldEarned += reward;
             Sonidos.Play("gold");
-            efectos.AddTexto(e.Pos, "+$" + reward, UI.ORO);
             bool jefe = e.tipo.Contains("boss");
-            efectos.AddBurst(e.Pos + new Vector3(0, e.r, 0), UI.ORO, jefe ? 10 : 5);
+            if (e.VisibleEnNiebla)
+            {
+                efectos.AddTexto(e.Pos, "+$" + reward, UI.ORO);
+                efectos.AddBurst(e.Pos + new Vector3(0, e.r, 0), UI.ORO, jefe ? 10 : 5);
+            }
             if (e == bossTarget) bossTarget = null;
             enemigos.Remove(e);
             e.eliminado = true;
@@ -151,7 +154,7 @@ namespace RogueTower
                 for (int i = 0; i < e.data.spawnCantidad; i++)
                     enemigos.Add(new Enemigo(this, e.data.spawnTipo, wave, e.path, e.waypoint,
                         new Vector2(e.Pos.x + Rnd.Uniforme(-0.5f, 0.5f), e.Pos.z + Rnd.Uniforme(-0.5f, 0.5f))));
-                efectos.AddTexto(e.Pos + new Vector3(0, 0.8f, 0), "¡Se liberan!", Datos.C(255, 190, 110));
+                if (e.VisibleEnNiebla) efectos.AddTexto(e.Pos + new Vector3(0, 0.8f, 0), "¡Se liberan!", Datos.C(255, 190, 110));
             }
             e.Morir();
         }
