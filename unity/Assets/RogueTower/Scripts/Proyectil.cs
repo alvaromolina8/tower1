@@ -120,9 +120,12 @@ namespace RogueTower
             t.health -= damage;
             t.Golpeado();
             bool heavy = tipo == "canon" || tipo == "magia";
-            s.efectos.AddTexto(t.Pos, damage.ToString(), col, heavy);
             var centro = t.Pos + new Vector3(0, t.r, 0);
-            s.efectos.AddImpacto(tipo, centro, col, t.Pos.y);
+            if (t.VisibleEnNiebla)   // dentro de la niebla no se ven ni el número ni el impacto
+            {
+                s.efectos.AddTexto(t.Pos, damage.ToString(), col, heavy);
+                s.efectos.AddImpacto(tipo, centro, col, t.Pos.y);
+            }
             if (tipo == "hielo" && !t.data.EsInmune("hielo")) t.freezeTimer = Datos.DURACION_CONGELACION;
             else if (tipo == "veneno" && !t.data.EsInmune("veneno")) { t.poisonStacks++; t.poisonTimer = Datos.DuracionVeneno(p); }
             else if (tipo == "fuego" && !t.data.EsInmune("fuego")) t.fireTimer = Datos.DURACION_FUEGO;

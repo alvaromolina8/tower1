@@ -29,19 +29,20 @@ namespace RogueTower
         // Clave: tipo base del enemigo (la parte antes de "_": goblin_armor -> goblin)
         public static readonly Dictionary<string, Config> Tabla = new Dictionary<string, Config>
         {
-            {"goblin",      C("duende", 0.95f)},
-            {"orco",        C("orco", 1.35f)},
-            {"golem",       C("yeti", 1.7f)},                                      // Troll
-            {"boss",        C("rey", 2.6f, 0.25f)},                               // Rey Ogro
-            {"lobo",        C("lobo", 1.0f, ritmo: 0.8f)},
-            {"chaman",      C("tribal", 1.15f, 0.3f)},
-            {"ogro",        C("orco", 1.6f, tinte: new Color32(235, 170, 140, 255))},
-            {"coloso",      C("golem", 2.0f, 0.2f, new Color32(175, 180, 200, 255))},
-            {"espectro",    C("fantasma", 1.25f, 0.45f)},
-            {"jinete",      C("lobo", 1.2f, jinete: "duende", ritmo: 0.8f)},
-            {"nigromante",  C("esqueleto_mago", 1.45f)},
-            {"dragoncillo", C("dragon", 1.3f, 0.8f)},
-            {"titan",       C("demonio", 2.6f, 0.35f)},
+            // Alturas en casillas (1 casilla = 1 unidad). El camino tiene 1-3 casillas de ancho.
+            {"goblin",      C("duende", 0.55f)},
+            {"orco",        C("orco", 0.75f)},
+            {"golem",       C("yeti", 0.95f)},                                     // Troll
+            {"boss",        C("rey", 1.5f, 0.15f)},                               // Rey Ogro
+            {"lobo",        C("lobo", 0.6f, ritmo: 0.8f)},
+            {"chaman",      C("tribal", 0.65f, 0.2f)},
+            {"ogro",        C("orco", 0.9f, tinte: new Color32(235, 170, 140, 255))},
+            {"coloso",      C("golem", 1.15f, 0.12f, new Color32(175, 180, 200, 255))},
+            {"espectro",    C("fantasma", 0.7f, 0.3f)},
+            {"jinete",      C("lobo", 0.7f, jinete: "duende", ritmo: 0.8f)},
+            {"nigromante",  C("esqueleto_mago", 0.8f)},
+            {"dragoncillo", C("dragon", 0.7f, 0.5f)},
+            {"titan",       C("demonio", 1.4f, 0.2f)},
             // "caja" (Caja de Ogros) sigue con su modelo por código
         };
 
@@ -127,7 +128,7 @@ namespace RogueTower
                 if (sMuerte != null) { sMuerte.layer = 2; sMuerte.wrapMode = WrapMode.ClampForever; }
                 anim.Sample();
             }
-            if (!p.medido) { Medir(p, inst); p.medido = true; }
+            if (!p.medido) { if (!MedirConMarcas(p, inst)) Medir(p, inst); p.medido = true; }
             float s = altoMundo / Mathf.Max(0.01f, p.altura);
             raiz.localScale = Vector3.one * s;
             raiz.localPosition = new Vector3(-p.cx * s, -p.minY * s + flota, -p.cz * s);
@@ -164,7 +165,29 @@ namespace RogueTower
             return null;
         }
 
-        /// <summary>Mide la caja del modelo (pose de andar) una sola vez por modelo.</summary>
+        /// <summary>
+        /// Medida exacta: el script de Blender deja dos huesos sin pesos, rt_suelo y rt_techo, en la base y
+        /// la parte de arriba del modelo. Son Transform normales, así que no dependen de cómo Unity
+        /// importe la escala de las mallas.
+        /// </summary>
+        static bool MedirConMarcas(Plantilla p, GameObject inst)
+        {
+            Transform suelo = null, techo = null;
+            foreach (var t in inst.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "rt_suelo") suelo = t;
+                else if (t.name == "rt_techo") techo = t;
+            }
+            if (suelo == null || techo == null) return false;
+            var a = inst.transform.InverseTransformPoint(suelo.position);
+            var b = inst.transform.InverseTransformPoint(techo.position);
+            float h = b.y - a.y;
+            if (h < 1e-4f) return false;
+            p.minY = a.y; p.altura = h; p.cx = a.x; p.cz = a.z;
+            return true;
+        }
+
+        /// <summary>Medida aproximada (si el FBX no trae marcas): caja de las mallas.</summary>
         static void Medir(Plantilla p, GameObject inst)
         {
             var inv = inst.transform.worldToLocalMatrix;

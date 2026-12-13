@@ -32,6 +32,9 @@ namespace RogueTower
         float barW, barLag = 1f;
         ModeloEnemigo modelo;   // modelo 3D animado (null = modelo hecho por código)
         float velActual;
+        Renderer[] renders;     // para ocultarlo bajo la niebla
+        /// <summary>False mientras está en una zona del mapa aún no desbloqueada (no se dibuja).</summary>
+        public bool VisibleEnNiebla { get; private set; } = true;
         readonly List<Transform> legs = new List<Transform>(), arms = new List<Transform>(), alas = new List<Transform>();
         readonly List<(MeshRenderer r, float delta, float alfa)> tintables = new List<(MeshRenderer, float, float)>();
 
@@ -82,7 +85,7 @@ namespace RogueTower
                 case "titan": mult = 2.7f; break;
                 default: mult = 1f; break;
             }
-            u = 0.34f * mult;
+            u = 0.34f * mult * 0.6f; // x0.6: tamaño acorde a las casillas (antes ocupaban demasiado)
             baseColor = Datos.COLORES_ENEMIGOS[b];
             pivot = Piezas.Nueva(tr, "Pivot").transform;
             modelo = ModeloEnemigo.Crear(pivot, b, data.blindado);
@@ -106,7 +109,7 @@ namespace RogueTower
             P(tr, Mallas.Disco, new Vector3(0, 0.035f, 0), new Vector3(ancho * u, 1, ancho * u * (largo ? 1.3f : 1)), Datos.C(0, 0, 0, 80), true);
             // Barra de vida (billboard). El jefe usa la barra grande del HUD.
             // Marco oscuro (gris acero si va blindado), fondo, daño reciente (se vacía con retraso) y vida.
-            barW = modelo != null ? Mathf.Clamp(0.5f * alto, 0.65f, 1.5f) : 2.1f * u;
+            barW = modelo != null ? Mathf.Clamp(0.55f * alto, 0.5f, 1.1f) : 2.1f * u;
             barPivot = Piezas.Nueva(tr, new Vector3(0, alto + 0.3f, 0)).transform;
             if (!Datos.EsJefe(tipo))
             {
@@ -122,6 +125,18 @@ namespace RogueTower
                 P(barFillPivot, Mallas.Quad, new Vector3(barW / 2, H * 0.25f, -0.002f), new Vector3(barW, H * 0.3f, 1), Datos.C(255, 255, 255, 70), true);
             }
             barPivot.gameObject.SetActive(false);
+            renders = tr.GetComponentsInChildren<Renderer>(true);
+            ActualizarNiebla();
+        }
+
+        /// <summary>Oculta el enemigo (modelo, sombra y barra) mientras pisa una zona con niebla.</summary>
+        void ActualizarNiebla()
+        {
+            var p = tr.position;
+            bool vis = s.niebla == null || s.niebla.Visible(new Vector2Int(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.z)));
+            if (vis == VisibleEnNiebla && renders != null && renders.Length > 0 && renders[0] != null && renders[0].enabled == vis) return;
+            VisibleEnNiebla = vis;
+            foreach (var r in renders) if (r) r.enabled = vis;
         }
 
         void CuerpoHumanoide(Color32 col, string b)
@@ -381,14 +396,14 @@ namespace RogueTower
                 {
                     int dmg = Datos.DanoVeneno(poisonStacks, mej);
                     health -= dmg;
-                    s.efectos.AddTexto(Pos, dmg.ToString(), Datos.C(100, 255, 100));
+                    if (VisibleEnNiebla) s.efectos.AddTexto(Pos, dmg.ToString(), Datos.C(100, 255, 100));
                     poisonTimer -= Datos.TICK_ESTADOS;
                     if (poisonTimer <= 0) poisonStacks = 0;
                 }
                 if (fireTimer > 0)
                 {
                     health -= Datos.DANO_FUEGO;
-                    s.efectos.AddTexto(Pos, Datos.DANO_FUEGO.ToString(), Datos.C(255, 150, 0));
+                    if (VisibleEnNiebla) s.efectos.AddTexto(Pos, Datos.DANO_FUEGO.ToString(), Datos.C(255, 150, 0));
                     fireTimer -= Datos.TICK_ESTADOS;
                 }
             }
@@ -411,7 +426,7 @@ namespace RogueTower
                         float dx = e.Pos.x - Pos.x, dz = e.Pos.z - Pos.z;
                         if (dx * dx + dz * dz < 3.5f * 3.5f) { e.health = Mathf.Min(e.maxHealth, e.health + data.cura); curados++; }
                     }
-                    if (curados > 0)
+                    if (curados > 0 && VisibleEnNiebla)
                     {
                         s.efectos.AddTexto(Pos + new Vector3(0, alto, 0), "+" + data.cura, Datos.C(120, 255, 120));
                         s.efectos.AddBurst(Pos + new Vector3(0, r, 0), Datos.C(120, 255, 120), 4);
@@ -420,6 +435,7 @@ namespace RogueTower
             }
 
             ActualizarTinte();
+            if (((int)animFrame) % 6 == 0) ActualizarNiebla();
 
             if (waypoint < path.Count - 1)
             {
@@ -497,7 +513,7 @@ namespace RogueTower
         /// <summary>Cada frame: barra de vida mirando a la cámara.</summary>
         public void RefrescarBarra(Quaternion rotCamara)
         {
-            if (barFill == null || health >= maxHealth || eliminado) return;
+            if (barFill == null || health >= maxHealth || eliminado || !VisibleEnNiebla) return;
             barPivot.rotation = rotCamara;
             float ratio = Mathf.Max(0f, health / maxHealth);
             // La parte clara (daño reciente) baja poco a poco hasta la vida actual
@@ -522,8 +538,9 @@ namespace RogueTower
         {
             if (!tr) return;
             if (barPivot) barPivot.gameObject.SetActive(false);
+            if (!VisibleEnNiebla) { Destruir(); return; }   // muere dentro de la niebla: sin cuerpo ni efectos
             var centro = Pos + new Vector3(0, r, 0);
-            s.efectos.AddMuerte(centro, alto, Datos.EsJefe(tipo) || alto > 2f);
+            s.efectos.AddMuerte(centro, alto, Datos.EsJefe(tipo) || alto > 1.3f);
             modelo?.IniciarMuerte();
             s.efectos.AddCadaver(tr, pivot, modelo, alto);
         }

@@ -129,13 +129,16 @@ def procesar(nombre, origen, archivo, clips, arma):
     for final, a in elegidas.items():
         a.name = final
         a.use_fake_user = True
+        # Fuera las curvas del objeto (posición/giro/escala del esqueleto entero): pisan la
+        # normalización y en Unity giran o escalan el modelo entero
+        for bolsa, fc in list(_fcurves_con_bolsa(a)):
+            if not fc.data_path.startswith("pose.bones"):
+                bolsa.fcurves.remove(fc)
 
     # Pose de reposo para medir
     if arm.animation_data is None:
         arm.animation_data_create()
-    arm.animation_data.action = elegidas.get("idle")
-    bpy.context.scene.frame_set(0)
-    bpy.context.view_layer.update()
+    poner_accion(arm, elegidas.get("idle") or elegidas.get("andar"))
 
     # Orientación: la cabeza (o el hueso más adelantado) debe quedar hacia -Y
     huesos = {b.name.lower(): b for b in arm.pose.bones}
@@ -148,34 +151,46 @@ def procesar(nombre, origen, archivo, clips, arma):
         bpy.context.view_layer.update()
 
     # Medir la caja de las mallas (pose idle) y normalizar: 1 m de alto, pies en z=0, centrado en XY
-    pts = []
-    deps = bpy.context.evaluated_depsgraph_get()
-    for o in bpy.data.objects:
-        if o.type != "MESH":
-            continue
-        ev = o.evaluated_get(deps)
-        me = ev.to_mesh()
-        pts += [ev.matrix_world @ v.co for v in me.vertices]
-        ev.to_mesh_clear()
-    mn = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
-    mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    mn, mx = caja_mallas()
     alto = mx.z - mn.z
     esc = 1.0 / alto
     centro = Vector(((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, mn.z))
     arm.matrix_world = Matrix.Scale(esc, 4) @ Matrix.Translation(-centro) @ arm.matrix_world
     bpy.context.view_layer.update()
+    factor = arm.matrix_world.to_scale().x   # escala total que se aplica (la propia del esqueleto x esc)
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    # Las acciones guardan posiciones del hueso raíz en unidades antiguas: se escalan también
+    # La pose estática (huesos sin curvas, p. ej. el Root de Quaternius) también va en unidades antiguas
+    for pb in arm.pose.bones:
+        pb.location = pb.location * factor
+    # Las acciones guardan posiciones de los huesos en unidades antiguas: se escalan también
     for a in elegidas.values():
         for fc in _fcurves(a):
             if fc.data_path.endswith("location"):
                 for k in fc.keyframe_points:
-                    k.co.y *= esc
-                    k.handle_left.y *= esc
-                    k.handle_right.y *= esc
+                    k.co.y *= factor
+                    k.handle_left.y *= factor
+                    k.handle_right.y *= factor
+    # Marcas de medida: dos huesos sin padre ni pesos (rt_suelo, rt_techo) en la base y la parte de
+    # arriba de la pose de andar. Unity los importa como Transform y el juego los usa para escalar
+    # el modelo con exactitud, sin depender de cómo se importen las escalas del FBX (las mallas
+    # hijas conservan su escala propia, p. ej. 32x, porque aplicarla rompe el enlace con el esqueleto).
+    poner_accion(arm, elegidas.get("andar") or elegidas.get("idle"))
+    mn, mx = caja_mallas()
+    bpy.ops.object.select_all(action="DESELECT")
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    inv = arm.matrix_world.inverted()
+    for nombre_b, z in (("rt_suelo", mn.z), ("rt_techo", mx.z)):
+        b = arm.data.edit_bones.new(nombre_b)
+        b.head = inv @ Vector((0, 0, z))
+        b.tail = inv @ Vector((0, 0, z + 0.05))
+        b.use_deform = False
+    bpy.ops.object.mode_set(mode="OBJECT")
+    print(f"   medida {nombre}: suelo={mn.z:.3f} techo={mx.z:.3f}")
 
     # Texturas: las del glTF vienen dentro del archivo; se guardan en disco para poder incrustarlas en el FBX
     tmp = os.path.join(DESTINO, "..", "..", "_tmp_texturas")
@@ -203,6 +218,49 @@ def procesar(nombre, origen, archivo, clips, arma):
         os.remove(os.path.join(tmp, f))
     os.rmdir(tmp)
     return True
+
+
+def poner_accion(arm, accion):
+    """Pone la acción en el esqueleto (en Blender 4.4+ también hay que elegir su 'slot') y va al fotograma 0."""
+    if accion is None:
+        return
+    if arm.animation_data is None:
+        arm.animation_data_create()
+    arm.animation_data.action = accion
+    # Solo el slot que es de este esqueleto (los glTF traen también slots de las mallas)
+    if hasattr(arm.animation_data, "action_slot") and getattr(accion, "slots", None):
+        propio = [sl for sl in accion.slots if sl.target_id_type == "OBJECT" and arm.name in sl.name_display]
+        if propio:
+            arm.animation_data.action_slot = propio[0]
+    bpy.context.scene.frame_set(0)
+    bpy.context.view_layer.update()
+
+
+def caja_mallas():
+    pts = []
+    deps = bpy.context.evaluated_depsgraph_get()
+    for o in bpy.data.objects:
+        if o.type != "MESH":
+            continue
+        ev = o.evaluated_get(deps)
+        me = ev.to_mesh()
+        pts += [ev.matrix_world @ v.co for v in me.vertices]
+        ev.to_mesh_clear()
+    mn = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    return mn, mx
+
+
+def _fcurves_con_bolsa(accion):
+    if hasattr(accion, "layers") and len(accion.layers):
+        for capa in accion.layers:
+            for tira in capa.strips:
+                for bolsa in tira.channelbags:
+                    for fc in bolsa.fcurves:
+                        yield bolsa, fc
+    elif hasattr(accion, "fcurves"):
+        for fc in accion.fcurves:
+            yield accion, fc
 
 
 def _fcurves(accion):
