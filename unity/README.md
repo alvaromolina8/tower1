@@ -35,7 +35,11 @@ en D, por ejemplo `D:\proyectos\RogueTowerBuild`. La escena `Juego` ya está en 
 ## Controles
 
 WASD o flechas mueven la cámara (Shift más rápido), clic derecho la rota e inclina, la rueda hace zoom
-(Q/E también rotan, R/F zoom). ESPACIO pausa, ESC vuelve al menú.
+(Q/E también rotan, R/F zoom). ESPACIO pausa. ESC abre el menú de pausa (continuar, opciones,
+reiniciar, volver al menú o salir); si tienes una torre elegida o seleccionada, ESC primero la suelta.
+
+En **Opciones** (desde el menú principal o el de pausa) se ajustan el volumen general y el de efectos,
+la calidad gráfica, la pantalla completa y si se ve la ayuda de controles. Se guardan solas.
 
 ## Guardado
 
@@ -49,7 +53,9 @@ global, los niveles desbloqueados y el árbol de habilidades se comparten entre 
 | `Scripts/Datos.cs` | Torres, enemigos, árbol de mejoras y fórmulas | `nucleo.py` + datos de `juego3d.py` |
 | `Scripts/Caminos.cs` | Niveles de campaña y generador de caminos | `niveles.py` + `PathBuilder` |
 | `Scripts/Perfil.cs` | Progreso del jugador (JSON) | `guardado.py` |
-| `Scripts/Partida.cs` | Oleadas, economía, colocación de torres y HUD | `GameSession`, `GameUI` |
+| `Scripts/Partida.cs` | Oleadas, economía y colocación de torres | `GameSession` |
+| `Scripts/Interfaz/HudPartida.cs` | HUD de la partida, pantalla de fin y menú de pausa (ESC) | `GameUI` |
+| `Scripts/Interfaz/Opciones.cs` | Opciones (volumen, calidad, pantalla completa) y su ventana | — |
 | `Scripts/Mapa.cs` | Alturas, terreno, decoración, castillo y portales | `_build_map` y ayudantes |
 | `Scripts/Torre.cs` | Torres: disparo, producción, mejoras y modelos | `Tower` |
 | `Scripts/Enemigo.cs` | Enemigos: movimiento, estados, curación y modelos | `Enemy` |
@@ -63,7 +69,7 @@ global, los niveles desbloqueados y el árbol de habilidades se comparten entre 
 | `Art/Entorno/` | Modelos KayKit (CC0) del escenario; créditos en `CREDITOS.md` | — |
 | `Scripts/CamaraRTS.cs` | Cámara libre | `CamaraRTS` |
 | `Scripts/Juego.cs` | Arranque, menús, árbol de habilidades y luz | `MenuPrincipal`, `SkillMenu`, `visual3d.py` |
-| `Scripts/UI.cs` | Ayudantes para crear la interfaz (uGUI) por código | — |
+| `Scripts/UI.cs` | Estilo y piezas de la interfaz (uGUI) por código: paneles, botones animados, deslizadores, diálogos | — |
 | `Scripts/Graficos.cs` | Mallas procedurales y materiales | modelos de Ursina |
 | `Scripts/Sonidos.cs` | Sonidos sintetizados | `SoundManager` |
 | `Scripts/Entrada.cs` | Teclado y ratón (Input System nuevo o clásico) | — |
