@@ -2,7 +2,6 @@
 // (port de GameSession y GameUI de juego3d.py).
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace RogueTower
 {
@@ -37,6 +36,8 @@ namespace RogueTower
         Transform ghostAro;
         TextMesh ghostTxt;
         CamaraRTS camara;
+        bool cerrada;
+        public CamaraRTS Camara => camara;
 
         Nivel DatosNivel => modo == "campana" && Caminos.NIVELES.ContainsKey(nivel) ? Caminos.NIVELES[nivel] : null;
 
@@ -163,7 +164,8 @@ namespace RogueTower
             mapa.Animar(dt);
             float t = Time.time;
             foreach (var torre in torres) torre.Animar(t);
-            if (state != "JUGANDO") return;
+            if (cerrada || state != "JUGANDO") return;
+            if (hud.MenuAbierto) { hud.Refrescar(); return; }
             ActualizarFantasma();
             ProcesarEntrada();
             if (!paused)
@@ -387,171 +389,39 @@ namespace RogueTower
         /// <summary>Salir al menú (cobra el oro ganado si no se había cobrado).</summary>
         public void Salir()
         {
+            if (!Cerrar()) return;
+            Juego.Instancia.MostrarMenu();
+        }
+
+        /// <summary>Empieza de nuevo la misma partida (mismo modo, nivel y dificultad).</summary>
+        public void Reiniciar()
+        {
+            if (!Cerrar()) return;
+            Juego.Instancia.NuevaPartida(modo, nivel, dificultad);
+        }
+
+        bool Cerrar()
+        {
+            if (cerrada) return false;
+            cerrada = true;
             CobrarOro();
             camara.activa = false;
             hud.Destruir();
             Destroy(gameObject);
-            Juego.Instancia.MostrarMenu();
+            return true;
+        }
+
+        /// <summary>Tecla Esc: cierra ventanas, cancela la torre elegida o abre el menú de pausa.</summary>
+        public void Escape()
+        {
+            if (cerrada) return;
+            if (hud.Escape()) return;
+            if (state != "JUGANDO") { Salir(); return; }
+            if (towerChoice != null) { towerChoice = null; hud.MarcarEleccion(); return; }
+            if (selected != null) { Deseleccionar(); return; }
+            hud.AbrirPausa();
         }
 
         void OnApplicationQuit() => CobrarOro();
-    }
-
-    /// <summary>HUD de la partida (port de GameUI).</summary>
-    public class HudPartida
-    {
-        readonly Partida s;
-        readonly RectTransform root;
-        readonly Text txtEstado, txtSel;
-        readonly Button btnPausa, btnVel, btnUp;
-        readonly Dictionary<string, Button> botones = new Dictionary<string, Button>();
-        readonly Dictionary<string, Vector2> posBase = new Dictionary<string, Vector2>();
-        readonly RectTransform panelSel, bossUI, bossFill, endUI, barra;
-        Text anuncio;
-        float anuncioHasta;
-        string hudTxt;
-        bool? pausaPrev;
-        (int, int, string) claveBotones = (-1, -1, "?");
-
-        public HudPartida(Partida s)
-        {
-            this.s = s;
-            root = UI.Grupo(UI.Raiz, "HUD");
-            float ar = (float)Screen.width / Mathf.Max(1, Screen.height);
-            float izq = -Mathf.Min(ar, 2.2f) / 2f;
-            UI.Panel(root, 0, 0.475f, 3f, 0.06f, Datos.C(25, 18, 10, 170));
-            txtEstado = UI.Texto(root, "", izq + 0.03f, 0.475f, 1.1f, UI.TEXTO, -1);
-            UI.Texto(root, "WASD mover | Clic der. rotar | Rueda zoom | ESPACIO pausa | Clic en zona oscura = comprarla", 0, -0.365f, 0.7f, Datos.C(225, 225, 225));
-            UI.Boton(root, "MENU/X", izq + 0.08f, 0.41f, 0.13f, 0.045f, Datos.C(150, 50, 50), s.Salir, 0.6f);
-            btnPausa = UI.Boton(root, "PAUSA", -izq - 0.19f, 0.475f, 0.12f, 0.045f, UI.BTN, () => { Sonidos.Play("click"); s.paused = !s.paused; }, 0.6f);
-            btnVel = UI.Boton(root, "x1", -izq - 0.07f, 0.475f, 0.08f, 0.045f, UI.BTN, () =>
-            {
-                Sonidos.Play("click");
-                s.speed = s.speed == 1 ? 2 : 1;
-                UI.TextoBoton(btnVel, "x" + s.speed);
-            }, 0.6f);
-
-            // Barra de compra de torres
-            var p = Perfil.Actual;
-            var combate = Datos.TorresCombateDesbloqueadas(p);
-            var economia = Datos.TorresEconomiaDesbloqueadas(p);
-            const float ancho = 0.136f;
-            float gap = economia.Count > 0 ? 0.035f : 0f;
-            float total = (combate.Count + economia.Count - 1) * ancho + gap;
-            float x = -total / 2;
-            barra = UI.Grupo(root, "Barra");
-            UI.Panel(barra, 0, -0.44f, total + 0.2f, 0.13f, Datos.C(25, 18, 10, 195));
-            if (economia.Count > 0)
-                UI.Panel(barra, x + (combate.Count - 0.5f) * ancho + gap / 2, -0.44f, 0.005f, 0.105f, UI.BORDE);
-            var todos = new List<string>(combate);
-            todos.AddRange(economia);
-            foreach (var tipo in todos)
-            {
-                if (economia.Count > 0 && tipo == economia[0]) x += gap;
-                var d = Datos.Torres[tipo];
-                string extra = d.costoMana > 0 ? " +" + d.costoMana + "M" : "";
-                string t = tipo;
-                var b = UI.Boton(barra, d.nombre + "\n$" + d.costo + extra, x, -0.44f, 0.128f, 0.088f, d.colorSide, () => s.ElegirTorre(t), 0.55f);
-                botones[tipo] = b;
-                posBase[tipo] = ((RectTransform)b.transform).anchoredPosition;
-                x += ancho;
-            }
-
-            // Panel de mejora (torre seleccionada)
-            panelSel = UI.Grupo(root, "PanelSeleccion");
-            UI.Panel(panelSel, 0, -0.43f, 1.15f, 0.1f, Datos.C(25, 18, 10, 195));
-            txtSel = UI.Texto(panelSel, "", -0.35f, -0.43f, 1.0f, UI.TEXTO, 0, 0.4f);
-            btnUp = UI.Boton(panelSel, "MEJORAR", 0, -0.43f, 0.22f, 0.06f, UI.BTN_MEJORA, s.MejorarSeleccionada, 0.75f);
-            UI.Texto(panelSel, "Clic en el suelo para cancelar", 0.34f, -0.43f, 0.7f, Datos.C(190, 190, 190), 0, 0.4f);
-            panelSel.gameObject.SetActive(false);
-
-            // Barra del jefe
-            bossUI = UI.Grupo(root, "Jefe");
-            UI.Texto(bossUI, "¡¡REY OGRO!!", 0, 0.42f, 1.4f, Datos.C(220, 60, 60));
-            UI.Panel(bossUI, 0, 0.385f, 0.52f, 0.028f, Datos.C(50, 0, 0));
-            var fill = UI.Panel(bossUI, -0.25f, 0.385f, 0.5f, 0.02f, Datos.C(200, 0, 0));
-            bossFill = fill.rectTransform;
-            bossFill.pivot = new Vector2(0, 0.5f);
-            bossUI.gameObject.SetActive(false);
-
-            endUI = UI.Grupo(root, "Fin");
-            endUI.gameObject.SetActive(false);
-            MarcarEleccion();
-        }
-
-        public void Anunciar(string texto)
-        {
-            if (anuncio != null) Object.Destroy(anuncio.gameObject);
-            anuncio = UI.Texto(root, texto, 0, 0.28f, 2.0f, UI.ORO, 0, 2.5f);
-            anuncioHasta = Time.unscaledTime + 2.5f;
-        }
-
-        public void MarcarEleccion()
-        {
-            foreach (var kv in botones)
-            {
-                bool sel = kv.Key == s.towerChoice;
-                ((RectTransform)kv.Value.transform).anchoredPosition = posBase[kv.Key] + (sel ? new Vector2(0, 0.014f * UI.ALTO_REF) : Vector2.zero);
-            }
-            claveBotones = (-1, -1, "?");
-            PintarBotones();
-        }
-
-        void PintarBotones()
-        {
-            var clave = (s.money, s.mana, s.towerChoice);
-            if (clave == claveBotones) return;
-            claveBotones = clave;
-            foreach (var kv in botones)
-            {
-                var d = Datos.Torres[kv.Key];
-                bool afford = s.money >= d.costo && s.mana >= d.costoMana;
-                UI.PintarBoton(kv.Value, kv.Key == s.towerChoice ? d.colorTop : afford ? d.colorSide : Datos.C(48, 44, 40));
-            }
-        }
-
-        public void RefrescarSeleccion()
-        {
-            var t = s.selected;
-            panelSel.gameObject.SetActive(t != null);
-            barra.gameObject.SetActive(t == null);
-            if (t == null) return;
-            int cost = t.CostoMejora;
-            string info = t.stats.EsRecurso ? "" : "  Daño " + t.damage;
-            txtSel.text = t.stats.nombre + " Lv" + t.level + info;
-            UI.TextoBoton(btnUp, "MEJORAR $" + cost);
-            UI.PintarBoton(btnUp, s.money >= cost ? UI.BTN_MEJORA : Datos.C(100, 100, 100));
-        }
-
-        public void Refrescar()
-        {
-            string texto = $"Oro {s.money}/{s.capOro}   Maná {s.mana}/{s.capMana}   Vida {s.lives}   Oleada {s.wave}" +
-                           (s.maxWaves.HasValue ? "/" + s.maxWaves.Value : "") + (s.paused ? "  [PAUSA]" : "");
-            if (texto != hudTxt) { hudTxt = texto; txtEstado.text = texto; }
-            PintarBotones();
-            if (s.selected != null) RefrescarSeleccion();
-            if (pausaPrev != s.paused) { pausaPrev = s.paused; UI.TextoBoton(btnPausa, s.paused ? "SEGUIR" : "PAUSA"); }
-            var jefe = s.bossTarget;
-            if (jefe != null && !jefe.Muerto)
-            {
-                bossUI.gameObject.SetActive(true);
-                bossFill.localScale = new Vector3(Mathf.Max(0f, jefe.health / jefe.maxHealth), 1, 1);
-            }
-            else bossUI.gameObject.SetActive(false);
-            if (anuncio != null && Time.unscaledTime > anuncioHasta) { Object.Destroy(anuncio.gameObject); anuncio = null; }
-        }
-
-        public void MostrarFin()
-        {
-            endUI.gameObject.SetActive(true);
-            UI.Fondo(endUI, Datos.C(0, 0, 0, 205));
-            bool gano = s.state == "VICTORIA";
-            UI.Texto(endUI, s.state, 0, 0.08f, 2.6f, gano ? Datos.C(120, 255, 120) : Datos.C(255, 90, 90));
-            UI.Texto(endUI, "Oro conseguido: " + s.goldEarned, 0, -0.02f, 1.1f, UI.ORO);
-            UI.Boton(endUI, "VOLVER AL MENÚ", 0, -0.12f, 0.3f, 0.07f, UI.BTN, s.Salir);
-            Sonidos.Play(gano ? "buy_upgrade" : "boss_spawn");
-        }
-
-        public void Destruir() { if (root) Object.Destroy(root.gameObject); }
     }
 }

@@ -21,6 +21,7 @@ namespace RogueTower
             ("hit", 180, 120, 0.05f, 0.28f, "sine"),
             ("build", 320, 580, 0.18f, 0.3f, "sine"),
             ("click", 1000, 1000, 0.05f, 0.12f, "sine"),
+            ("hover", 1500, 1700, 0.03f, 0.05f, "sine"),
             ("poison", 620, 820, 0.16f, 0.3f, "sine"),
             ("fire", 0, 0, 0.4f, 0.28f, "noise"),
             ("magia", 1500, 2100, 0.22f, 0.2f, "sine"),
@@ -86,7 +87,7 @@ namespace RogueTower
             inst.ultimo[nombre] = ahora;
             var f = inst.fuentes[inst.siguiente];
             inst.siguiente = (inst.siguiente + 1) % inst.fuentes.Length;
-            f.pitch = nombre == "click" || nombre == "gold" ? 1f : Random.Range(0.94f, 1.06f);
+            f.pitch = nombre == "click" || nombre == "hover" || nombre == "gold" ? 1f : Random.Range(0.94f, 1.06f);
             f.PlayOneShot(clip, Volumen);
         }
     }
